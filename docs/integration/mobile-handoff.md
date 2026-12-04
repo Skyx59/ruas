@@ -1,31 +1,30 @@
-# Handoff mobile Person B — PWAM butir 1–3
+# Handoff mobile v1.0.0
 
-## Sumber dan perbedaan integrasi
+Ringkasan untuk anggota kelompok dan mitra tentang apa yang dipakai aplikasi mobile dan apa yang masih ditunggu. Detail layar ada di [README mobile](../../mobile/README.md), dan tampilannya mengikuti Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177).
 
-Pada 23 November 2026, implementasi mobile mengacu pada slide 22 spesifikasi lokal `1794269199736_1_Tugas-Besar-TST-PWAM-1.pdf`, DDD lokal `Konteks_Tubes 1 Merancang Layanan Inti Dengan DDD .pdf` bagian A–C, serta sembilan layar [Figma v3](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=17-211).
+## Layanan yang dipanggil mobile
 
-DDD bagian B masih menyebut Health & Wellbeing dan Tourism & Culture Exchange sebagai asumsi awal. Instruksi mobile terbaru memakai StepSafe dan Health. Person A dan kelompok mitra perlu menyinkronkan keputusan ini pada dokumen domain serta kesepakatan integrasi. Mobile tidak mengubah DDD atau menyatakan kerja sama tersebut sudah final/aktif.
+| Layanan | Base URL (env) | Autentikasi | Status |
+| --- | --- | --- | --- |
+| Core RUAS | `EXPO_PUBLIC_RUAS_API_BASE_URL` | Bearer RUAS, refresh token di SecureStore | Semua endpoint v1.0.0 dipakai |
+| Layanan integrasi | `EXPO_PUBLIC_INTEGRATION_API_BASE_URL` | Bearer RUAS yang sama | Terhubung; sertifikasi menunggu kontrak [LumiSeal](lumiseal.md) |
+| TrainTracker | `EXPO_PUBLIC_TRAINTRACKER_API_BASE_URL` | Token TrainTracker milik pengguna di SecureStore | Auth terhubung; bentuk respons program dan sesi menunggu konfirmasi ([TrainTracker](traintracker.md)) |
+| Google Maps (Android) | `GOOGLE_MAPS_ANDROID_API_KEY`, dibaca `app.config.js` saat build | Key dibatasi package dan SHA-1 | Perlu diisi operator build; package ID final belum ditentukan |
 
-Keempat bounded context internal tetap berada di satu core service. Integrasi lintas kelompok ditempatkan pada mobile atau layanan di luar STB. Mobile hanya mengolah pilihan pengguna dan presentasi hasil, tidak mengimplementasikan perhitungan risiko, verifikasi domain, atau Walkability Index.
+## Aturan yang dipegang mobile
 
-## Yang diperlukan untuk mengaktifkan adapter
+- Mobile tidak menghitung ETA, risiko, status kejadian, atau tingkat pelapor. Semua dari server. Satu-satunya hitungan adalah jarak rata-rata dan pace dari sesi TrainTracker, sebagai input penilaian jadwal lari.
+- Tidak ada mode demo dan tidak ada data pengganti saat layanan gagal.
+- Setiap layar data punya keadaan memuat, gagal dengan tombol coba lagi, kosong, dan banner layanan mitra tidak tersedia.
+- Refresh token RUAS dan TrainTracker dijalankan satu proses dalam satu waktu, karena kedua layanan mencabut semua sesi bila refresh token lama dipakai ulang.
 
-| Pemilik | Kontrak yang diperlukan |
+## Masih ditunggu
+
+| Dari | Kebutuhan |
 | --- | --- |
-| Person A / RUAS | Base URL resmi; daftar endpoint dan method; input perjalanan/laporan; koordinat dan satuan; enum kejadian, keparahan dan status; payload/hasil autentikasi; masa berlaku dan refresh sesi; otorisasi laporan/konfirmasi; upload foto; daftar/detail laporan; riwayat dan statistik kontribusi; hasil evaluasi rute dan cuaca |
-| Kelompok StepSafe | Pemilik API dan base URL; input rute atau koordinat; format dan makna Walkability Index, kondisi trotoar serta aksesibilitas; satuan/cakupan; mekanisme akses |
-| Kelompok Health | Identitas kelompok penyedia dan base URL; pencarian/kategori; data fasilitas dan koordinat; format detail serta mekanisme akses |
+| Kelompok LumiSeal | API `/api/v1` untuk sesi, API key, status sesi, skema hasil, dan webhook. Lihat [lumiseal.md](lumiseal.md) |
+| Kelompok TrainTracker | Dokumentasi respons login, program, dan sesi. Lihat [traintracker.md](traintracker.md) |
+| RUAS (P2 yang ditunda) | Endpoint foto laporan, `GET /admin/moderation-queue` (akun berisiko), dan `GET /environment/floods` |
+| Operator build | Package ID Android, key Google Maps, dan signing EAS untuk APK |
 
-Sumber kontrak yang dapat diterima: OpenAPI, Postman, atau implementasi backend yang disepakati. Kontrak RUAS lokal sudah tersedia dan adapter mobile terhubung. Dokumentasi StepSafe diberikan pada 24 November 2026 tetapi membalas 530/1033, sehingga kontrak operasionalnya belum terbaca. Health/Faskes ditunda. Tidak ada integrasi lintas kelompok yang diklaim berhasil.
-
-`mobile/src/services/serviceAdapters.js` menyediakan tempat adapter terpisah. `ApiService.js` hanya memanggil operasi adapter yang terdaftar; operasi tanpa adapter melempar `CONTRACT_UNAVAILABLE` sebelum jaringan. Nama operasi dan model tampilan di [README mobile](../../mobile/README.md) adalah antarmuka internal UI, bukan skema REST yang ditetapkan sepihak.
-
-Base URL berada di environment publik mobile. API key privat tidak boleh disematkan ke bundle. Bila kredensial privat diperlukan untuk API mitra, Person A perlu menentukan akses server-side yang aman di luar STB. Tidak ada layanan integrasi baru atau konfigurasi server yang dibuat pada tahap ini.
-
-## Batas hasil implementasi
-
-- Butir 1: source mobile dan README tersedia di monorepo lokal; publikasi perubahan dilakukan oleh pengguna.
-- Butir 2: sembilan layar, Stack + Tab, state bersama, input/chip, lokasi, pilihan fasilitas/rute, serta validasi tersedia. Login, laporan bertipe, riwayat/kontribusi, dan verifikasi ADMIN memakai kontrak RUAS lokal; rute, cuaca, registrasi, foto, dan konfirmasi warga masih blocked.
-- Butir 3: ApiService dan tiga adapter/interface tersedia, tetapi RUAS memakai kontrak aktual, sementara StepSafe dan Health masih blocked sehingga syarat dua kelompok belum selesai.
-- Data demo terpisah dan diberi label; tidak menjadi fallback integrasi. Demo tidak membuat sesi, mengirim foto/laporan, atau mengonfirmasi kejadian nyata.
-- Butir 4–6, build release, APK, video, PDF testing, deployment, dan perubahan STB tidak dinyatakan selesai. Revisi backend v0.3.0 untuk kontrak laporan/profil sudah diizinkan pengguna dan diuji lokal; lihat [kontrak API](../api/README.md).
+Perubahan dari versi sebelumnya: Faskes (Health) dan StepSafe dihapus dari aplikasi dan dokumentasi; mitra v1.0.0 adalah LumiSeal dan TrainTracker.

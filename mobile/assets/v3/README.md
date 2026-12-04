@@ -4,6 +4,6 @@ Sumber: [Figma RUAS v3](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node
 
 SVG mempertahankan isi dan ukuran root dari sumber. `src/components/V3Icon.js` mengimpor aset lokal melalui Metro SVG transformer; warna dan dimensi SVG tidak ditimpa saat pemanggilan.
 
-Peta Home, Rekomendasi, dan Detail memakai export ilustrasi statis dari node `17:270`, `17:556`, dan `17:611` pada mode demo. Export map ini hanya ilustrasi terpisah, bukan screenshot layar aplikasi. Peta laporan (`17:317`) dan fasilitas (`17:446`) dirakit dari layer SVG sumber dengan penanda interaktif agar filter benar-benar menyembunyikan penanda yang tidak cocok. PNG referensi kedua map juga dipertahankan sebagai export sumber.
+Sejak v1.0.0 aplikasi tidak lagi memiliki mode demo, sehingga ilustrasi peta statis v3 dihapus. SVG yang tersisa dipakai untuk penanda kejadian di peta (`markerFlood`, `markerTraffic`, `markerObstacle`, dan tandanya). Ikon antarmuka lain memakai Feather dari `@expo/vector-icons`, mengikuti gaya ikon garis di Figma "RUAS · Final".
 
-Label/nilai di UI tetap komponen native dan data dinamis. Peta layanan menggunakan komponen native; ilustrasi demo tidak digunakan sebagai peta navigasi aktual. Font Inter diperoleh dari paket `@expo-google-fonts/inter` dengan empat weight yang digunakan: 400, 500, 600, dan 700.
+Label/nilai di UI tetap komponen native dan data dinamis. Peta memakai komponen native react-native-maps. Font Inter diperoleh dari paket `@expo-google-fonts/inter` dengan empat weight yang digunakan: 400, 500, 600, dan 700.

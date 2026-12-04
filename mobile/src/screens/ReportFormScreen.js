@@ -1,72 +1,103 @@
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { AppText, Button, Chips, Feedback, Field, GradientCard, Header, Notice, Screen, TextLink, layout } from '../components/ui';
-import DataNotice from '../components/DataNotice';
-import V3Icon from '../components/V3Icon';
+import { Pressable, View } from 'react-native';
+import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, Notice, ProgressBar, Screen, TextLink, layout } from '../components/ui';
+import { TypeIcon } from '../components/incidents';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
+import { useResource } from '../hooks/useResource';
+import { ruas } from '../services';
+import { incidentTypes, severityLevels } from '../services/ruasAdapter';
 import { getDeviceLocation } from '../services/deviceLocation';
-import { incidentTypes, severityLevels, validateReport } from '../utils/validation';
+import { DESCRIPTION_MAX, validateReport } from '../utils/validation';
+import { formatTime } from '../utils/format';
 import { theme } from '../theme';
 
 export default function ReportFormScreen({ navigation }) {
-  const { reportLocation, setReportLocation, submitReport, session } = useAppContext();
-  const [type, setType] = useState('Banjir');
-  const [severity, setSeverity] = useState('Sedang');
+  const { reportLocation, setReportLocation, signedIn } = useAppContext();
+  const [type, setType] = useState('flood');
+  const [severity, setSeverity] = useState('medium');
   const [description, setDescription] = useState('');
-  const [photo, setPhoto] = useState(null);
   const [errors, setErrors] = useState({});
+  const [sent, setSent] = useState('');
   const action = useAction();
-  const device = useAction();
-  const photoAction = useAction();
-
-  async function pickPhoto() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) throw new Error('Izin galeri belum diberikan. Foto bersifat opsional.');
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: false });
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    if (asset.mimeType && !['image/jpeg', 'image/png'].includes(asset.mimeType)) throw new Error('Pilih foto dengan format JPG atau PNG.');
-    setPhoto({ uri: asset.uri, mimeType: asset.mimeType || null, fileName: asset.fileName || null });
-  }
+  const gps = useAction();
+  const credibility = useResource(() => ruas.credibility(), [signedIn], { enabled: signedIn });
+  const quota = credibility.data?.reportQuota;
+  const exhausted = quota?.remaining === 0;
+  const certified = credibility.data && credibility.data.tier !== 'baru';
 
   function submit() {
-    const draft = { location: reportLocation, type, severity, description: description.trim(), photo };
+    setSent('');
+    const draft = { location: reportLocation, type, severity, description };
     const next = validateReport(draft);
     setErrors(next);
     if (Object.keys(next).length) return;
-    action.run(() => submitReport(draft), report => {
+    action.run(() => ruas.createReport(draft), report => {
       setDescription('');
-      setPhoto(null);
       setReportLocation(null);
-      navigation.navigate('DetailLaporan', { reportId: report.id });
+      credibility.reload();
+      if (report.incidentId) navigation.navigate('DetailKejadian', { incidentId: report.incidentId });
+      else setSent('Laporan diterima. Laporan ini belum digabungkan ke kejadian.');
     });
   }
 
-  return <Screen>
-    <Header title="Lapor Kondisi Jalan" subtitle="Bagikan kondisi nyata untuk pengguna lain" />
-    <DataNotice />
-    <GradientCard colors={['#EDF1FF', theme.colors.background]} style={{ padding: 15, borderRadius: 13, gap: 8 }}>
-      <View style={layout.row}><V3Icon name="pinReport" /><View style={[layout.flex, { gap: 5 }]}><AppText variant="label">Lokasi Kejadian</AppText><AppText variant="tiny" color={theme.colors.muted}>{reportLocation?.label || 'Pilih lokasi kejadian di peta atau gunakan GPS.'}</AppText></View></View>
-      <View style={layout.between}><TextLink onPress={() => navigation.navigate('PilihLokasi', { selection: 'report' })}>Pilih titik di peta →</TextLink><TextLink onPress={() => device.run(getDeviceLocation, setReportLocation)}>{device.busy ? 'Mencari…' : 'Gunakan GPS'}</TextLink></View>
-    </GradientCard>
-    <Feedback message={device.message || (!reportLocation ? errors.location : null)} />
-    <View style={layout.group}><AppText variant="label">Jenis Kejadian</AppText><Chips options={incidentTypes} value={type} onChange={setType} /><Feedback message={errors.type} /></View>
-    <View style={layout.group}><AppText variant="label">Tingkat Keparahan</AppText><Chips options={severityLevels} value={severity} onChange={setSeverity} tone={severity === 'Berat' ? 'danger' : severity === 'Ringan' ? 'success' : 'warning'} /><Feedback message={errors.severity} /></View>
-    <View style={layout.group}><Field label="Deskripsi" placeholder="Contoh: genangan air di sebagian badan jalan, kendaraan harus melambat…" value={description} onChangeText={setDescription} multiline maxLength={300} inputStyle={{ minHeight: 100, textAlignVertical: 'top' }} error={errors.description} /><AppText variant="tiny" color={theme.colors.muted} style={{ textAlign: 'right', marginTop: -5 }}>{description.length} / 300 karakter</AppText></View>
-    <View style={layout.group}>
-      <AppText variant="label">Bukti Pendukung</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel="Unggah foto kejadian" disabled={photoAction.busy} onPress={() => photoAction.run(pickPhoto)} style={{ padding: 12, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 13, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <View style={{ width: 58, height: 57, backgroundColor: theme.colors.background, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><V3Icon name="camera" /></View>
-        <View style={layout.flex}><AppText variant="label">{photo ? 'Ganti foto kejadian' : 'Unggah foto kejadian'}</AppText><AppText variant="tiny" color={theme.colors.muted} style={{ marginTop: 5 }}>Opsional · JPG, PNG</AppText></View>
-      </Pressable>
-      {photo && <><Image source={{ uri: photo.uri }} accessibilityLabel="Pratinjau foto yang dipilih, belum diunggah" style={{ width: '100%', height: 160, borderRadius: 12 }} /><TextLink onPress={() => setPhoto(null)}>Hapus foto</TextLink></>}
-      <Feedback message={photoAction.message} />
-    </View>
-    <Notice title="Laporan diverifikasi ADMIN" detail="API saat ini menyimpan lokasi dan deskripsi. Jenis serta keparahan belum didukung; foto belum dapat diunggah." />
+  const severityHint = severityLevels.find(level => level.value === severity)?.hint;
+  return <Screen footer={<>
+    {signedIn && quota?.limit != null && <View style={{ gap: 6 }}>
+      <View style={layout.between}><AppText variant="tiny" color={theme.colors.muted}>Kuota laporan jam ini</AppText><AppText variant="tinyStrong">{quota.remaining} dari {quota.limit} tersisa</AppText></View>
+      <ProgressBar value={quota.remaining} max={quota.limit} />
+      {exhausted && quota.resetsAt && <AppText variant="tiny" color={theme.colors.danger}>Kuota terisi lagi pukul {formatTime(quota.resetsAt)}.</AppText>}
+    </View>}
     <Feedback message={action.message} />
-    {!session && <TextLink onPress={() => navigation.navigate('Login')}>Masuk untuk mengirim laporan</TextLink>}
-    <Button title="Kirim Laporan" onPress={submit} busy={action.busy} />
+    <Feedback message={sent} success />
+    {signedIn ? <Button title="Kirim laporan" onPress={submit} busy={action.busy} disabled={exhausted} />
+      : <Button title="Masuk untuk mengirim laporan" onPress={() => navigation.navigate('Login')} />}
+  </>}>
+    <Header title="Lapor Kondisi Jalan" subtitle="Bantu warga lain memilih rute yang aman" />
+
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ width: 54, height: 54, borderRadius: 12, backgroundColor: theme.colors.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="map-pin" size={24} color={theme.colors.danger} /></View>
+      <View style={[layout.flex, { gap: 2 }]}>
+        <AppText variant="tiny" color={theme.colors.muted}>Lokasi kejadian</AppText>
+        <AppText variant="label" numberOfLines={2}>{reportLocation?.label || 'Belum dipilih'}</AppText>
+        {reportLocation?.accuracy != null ? <AppText variant="tiny" color={theme.colors.success}>Akurasi GPS {reportLocation.accuracy} m</AppText>
+          : <TextLink onPress={() => gps.run(getDeviceLocation, setReportLocation)}>{gps.busy ? 'Mencari…' : 'Gunakan GPS'}</TextLink>}
+      </View>
+      <TextLink onPress={() => navigation.navigate('PilihLokasi', { selection: 'report' })}>{reportLocation ? 'Ubah' : 'Pilih di peta'}</TextLink>
+    </Card>
+    <Feedback message={gps.message || errors.location} />
+
+    <View style={layout.group}>
+      <AppText variant="heading">Jenis kejadian</AppText>
+      <View style={[layout.row, { gap: 8 }]}>{incidentTypes.map(item => {
+        const selected = item.value === type;
+        return <Pressable key={item.value} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => setType(item.value)} style={{ flex: 1, minHeight: 64, borderRadius: 14, borderWidth: selected ? 2 : 1, borderColor: selected ? theme.colors.primary : theme.colors.border, backgroundColor: selected ? theme.colors.soft : theme.colors.surface, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 }}>
+          <TypeIcon type={item.value} size={30} />
+          <AppText variant="tinyStrong" color={selected ? theme.colors.primary : theme.colors.text}>{item.label}</AppText>
+        </Pressable>;
+      })}</View>
+    </View>
+
+    <View style={layout.group}>
+      <AppText variant="heading">Tingkat keparahan</AppText>
+      <Chips options={severityLevels} value={severity} onChange={setSeverity} tone="warning" />
+      <AppText variant="tiny" color={theme.colors.muted}>{severityHint}</AppText>
+    </View>
+
+    <View style={layout.group}>
+      <View style={layout.between}><AppText variant="heading">Deskripsi</AppText><AppText variant="tiny" color={theme.colors.muted}>{description.length}/{DESCRIPTION_MAX}</AppText></View>
+      <Field placeholder="Contoh: air setinggi mata kaki di lajur kiri, dekat halte Unikom." value={description} onChangeText={setDescription} multiline maxLength={DESCRIPTION_MAX} inputStyle={{ minHeight: 84, textAlignVertical: 'top' }} error={errors.description} />
+    </View>
+
+    <View style={layout.group}>
+      <View style={layout.between}><AppText variant="heading">Foto</AppText><AppText variant="tiny" color={theme.colors.muted}>Opsional</AppText></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.border, backgroundColor: theme.colors.surface, opacity: 0.7 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={20} color={theme.colors.muted} /></View>
+        <View style={layout.flex}><AppText variant="label">Unggah foto belum tersedia</AppText><AppText variant="tiny" color={theme.colors.muted}>Foto (1 JPG, maks. 500 KB) menyusul setelah server mendukungnya. Laporan teks tetap tercatat penuh.</AppText></View>
+      </View>
+    </View>
+
+    {signedIn && credibility.data && !certified && <Notice icon="award" title="Naikkan bobot laporan Anda" detail="Ikuti Sertifikasi Pelapor di LumiSeal" onPress={() => navigation.navigate('SertifikasiPelapor')} />}
+    {signedIn && credibility.status === 'error' && <Notice tone="warning" icon="alert-circle" title="Kuota dan tingkat pelapor belum bisa dimuat" detail={credibility.error.message} onPress={credibility.reload} />}
   </Screen>;
 }

@@ -19,7 +19,7 @@ def jwt_secret():
 
 @pytest.fixture
 def settings(tmp_path, jwt_secret):
-    return Settings(db_path=tmp_path / "data" / "ruas.sqlite3", jwt_secret=jwt_secret)
+    return Settings(db_path=tmp_path / "data" / "ruas.sqlite3", jwt_secret=jwt_secret, external_sources_enabled=False)
 
 
 @pytest.fixture
@@ -30,12 +30,18 @@ def anonymous(settings):
 
 @pytest.fixture
 def make_user(settings):
-    def create(username="demo.user", role=Role.USER, password=DEMO_PASSWORD):
+    def create(username="demo.user", role=Role.USER, password=DEMO_PASSWORD, email=None):
         return UserRepository(settings.db_path).create(
-            username, PASSWORD_HASHER.hash(password), role
+            username, PASSWORD_HASHER.hash(password), role, email=email
         )
 
     return create
+
+
+@pytest.fixture
+def admin_headers(anonymous, make_user, authenticate):
+    make_user("root.admin", Role.ADMIN)
+    return authenticate(anonymous, "root.admin")
 
 
 @pytest.fixture

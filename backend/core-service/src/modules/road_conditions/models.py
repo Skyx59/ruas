@@ -3,6 +3,12 @@ from typing import Literal
 
 from pydantic import UUID4, BaseModel, ConfigDict, Field
 
+from src.modules.moderation.models import Reason
+
+IncidentType = Literal["flood", "traffic", "obstacle"]
+Severity = Literal["low", "medium", "high"]
+IncidentStatus = Literal["unconfirmed", "confirmed", "verified", "disputed", "resolved", "expired"]
+
 
 class ReportCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -10,24 +16,97 @@ class ReportCreate(BaseModel):
     latitude: float = Field(strict=True, ge=-90, le=90)
     longitude: float = Field(strict=True, ge=-180, le=180)
     description: str = Field(min_length=1, max_length=500)
-    incident_type: Literal["flood", "traffic", "obstacle"] | None = None
-    severity: Literal["low", "medium", "high"] | None = None
+    incident_type: IncidentType
+    severity: Severity
     location_label: str | None = Field(default=None, min_length=1, max_length=200)
 
 
-class RoadReport(ReportCreate):
+class RoadReport(BaseModel):
     id: UUID4
+    latitude: float
+    longitude: float
+    description: str
+    # Null only on reports stored before v1.0.0, which never join an incident.
+    incident_type: IncidentType | None
+    severity: Severity | None
+    location_label: str | None
     created_at: datetime
-    verification_status: Literal["pending", "verified", "rejected"]
-
-
-class ReportVerification(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    verification_status: Literal["verified", "rejected"]
+    incident_id: UUID4 | None
+    incident_status: IncidentStatus | None
 
 
 class ReportPage(BaseModel):
     items: list[RoadReport]
     limit: int
     offset: int
+
+
+class Incident(BaseModel):
+    id: UUID4
+    incident_type: IncidentType
+    severity: Severity
+    latitude: float
+    longitude: float
+    location_label: str | None
+    status: IncidentStatus
+    report_count: int
+    ongoing_weight: float
+    cleared_weight: float
+    ongoing_accounts: int
+    cleared_accounts: int
+    created_at: datetime
+    last_activity_at: datetime | None
+    expires_at: datetime | None
+    distance_meters: float | None = None
+    can_confirm: bool | None = Field(
+        default=None, description="Filled only when the request carries an access token."
+    )
+    my_confirmation: Literal["ongoing", "cleared"] | None = None
+
+
+class Reporter(BaseModel):
+    """Who filed a report. Included only for ADMIN requests, never in public responses."""
+
+    id: UUID4
+    display_name: str | None
+    level: Literal["baru", "tersertifikasi", "terpercaya"]
+    refuted_ratio: float
+
+
+class IncidentReport(BaseModel):
+    id: UUID4
+    created_at: datetime
+    severity: Severity | None
+    description: str
+    has_photo: bool = Field(description="Always false until report photos (P2) exist")
+    reporter: Reporter | None = Field(default=None, description="ADMIN only; null for others and for deleted accounts")
+
+
+class IncidentDetail(Incident):
+    reports: list[IncidentReport] = Field(description="Reports in this incident, oldest first; spam removed")
+
+
+class IncidentPage(BaseModel):
+    items: list[Incident]
+    limit: int
+    offset: int
+
+
+class ConfirmationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    state: Literal["ongoing", "cleared"]
+
+
+class IncidentResolution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["confirmed", "resolved"]
+    reason: Reason
+
+
+class ReportModeration(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["spam"]
+    reason: Reason

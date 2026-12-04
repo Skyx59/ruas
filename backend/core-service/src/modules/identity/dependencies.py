@@ -33,6 +33,17 @@ def get_current_user(request: Request, token: Annotated[str | None, Depends(oaut
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+def get_optional_user(request: Request, token: Annotated[str | None, Depends(oauth2_scheme)]) -> User | None:
+    """The caller when a token is sent, None for anonymous calls. A token that is sent but
+    invalid is still rejected, so clients notice an expired session."""
+    if not token:
+        return None
+    return get_current_user(request, token)
+
+
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
 def require_roles(*roles: Role) -> Callable[[User], None]:
     def authorize(user: CurrentUser) -> None:
         if user.role not in roles:

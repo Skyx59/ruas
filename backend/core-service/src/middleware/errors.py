@@ -37,7 +37,20 @@ def error_response(
     return JSONResponse(payload.model_dump(exclude_none=True), status, headers=headers)
 
 
+class ContractUnavailable(Exception):
+    """A dependency whose contract or configuration is not in place yet. Answered with 503 and
+    code CONTRACT_UNAVAILABLE until it is configured, never with invented data."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(ContractUnavailable)
+    async def contract_unavailable(request: Request, exc: ContractUnavailable) -> JSONResponse:
+        return error_response(503, "CONTRACT_UNAVAILABLE", exc.message)
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
         issues = [

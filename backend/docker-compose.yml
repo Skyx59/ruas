@@ -1,19 +1,29 @@
 services:
   core-service:
     build: ./core-service
-    image: ruas-core:0.3.0
+    image: ruas-core:1.0.0
     restart: unless-stopped
     cpus: 0.50
     mem_limit: 256m
     environment:
       RUAS_LOG_LEVEL: "${RUAS_LOG_LEVEL:-INFO}"
       RUAS_JWT_SECRET: "${RUAS_JWT_SECRET:?Set RUAS_JWT_SECRET in the environment or env file}"
+      RUAS_CERTIFICATION_GUIDE_VERSION: "${RUAS_CERTIFICATION_GUIDE_VERSION:-}"
+      RUAS_CERTIFICATION_GUIDE_URL: "${RUAS_CERTIFICATION_GUIDE_URL:-}"
+      OPEN_METEO_BASE_URL: "${OPEN_METEO_BASE_URL:-}"
+      PETABENCANA_BASE_URL: "${PETABENCANA_BASE_URL:-}"
+      ORS_API_KEY: "${ORS_API_KEY:-}"
+      ORS_BASE_URL: "${ORS_BASE_URL:-}"
+      ORS_GEOCODE_BASE_URL: "${ORS_GEOCODE_BASE_URL:-}"
+      PAYMENT_WEBHOOK_SECRET: "${PAYMENT_WEBHOOK_SECRET:-}"
     expose:
       - "8000"
     volumes:
       - core-data:/app/data
     networks:
       - core
+      # Outbound only (Open-Meteo, PetaBencana, ORS). No ports are published for the core.
+      - egress
     logging: &rotated-logs
       driver: json-file
       options:
@@ -48,6 +58,7 @@ networks:
   core:
     internal: true
   edge:
+  egress:
 
 volumes:
   core-data:

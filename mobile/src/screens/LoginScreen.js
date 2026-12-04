@@ -1,34 +1,46 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Button, Feedback, Field, Header, Notice, Screen, TextLink, layout } from '../components/ui';
-import AccountHero from '../components/AccountHero';
+import { AppText, Button, Feedback, Field, Header, Icon, Notice, Screen, TextLink, layout } from '../components/ui';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { validateCredentials } from '../utils/validation';
 import { theme } from '../theme';
 
+export function BrandMark() {
+  return <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}><Icon name="git-merge" size={24} color={theme.colors.surface} /></View>;
+}
+
 export default function LoginScreen({ navigation, route }) {
-  const { login } = useAppContext();
-  const [username, setUsername] = useState('');
+  const { login, sessionNotice } = useAppContext();
+  const [email, setEmail] = useState(route.params?.email || '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const action = useAction();
+
   function submit() {
-    const values = { username: username.trim(), password };
+    const values = { email: email.trim(), password };
     const next = validateCredentials(values);
     setErrors(next);
-    if (!Object.keys(next).length) action.run(() => login(values), () => { setPassword(''); navigation.popTo('MainTabs', { screen: 'Profil' }); });
+    if (Object.keys(next).length) return;
+    action.run(() => login(values), () => {
+      setPassword('');
+      if (navigation.canGoBack()) navigation.goBack();
+      else navigation.navigate('MainTabs', { screen: 'Profil' });
+    });
   }
-  return <Screen contentStyle={{ gap: 14 }}>
-    <Header title="" navigation={navigation} />
-    <AccountHero login />
-    <View style={{ gap: 7, marginTop: 6 }}><AppText variant="title" style={{ color: theme.colors.text }}>Masuk ke Akun</AppText><AppText variant="caption" color={theme.colors.muted}>Gunakan username akun backend RUAS dan password Anda.</AppText></View>
-    <Field label="Username" placeholder="Username RUAS" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} autoComplete="username" error={errors.username} returnKeyType="next" />
-    <Field label="Password" placeholder="Masukkan password" value={password} onChangeText={setPassword} password autoCapitalize="none" autoComplete="current-password" error={errors.password} />
-    <AppText variant="caption" color={theme.colors.muted}>Masukkan password akun Anda.</AppText>
+
+  return <Screen footer={<View style={[layout.row, { justifyContent: 'center', paddingVertical: 8 }]}><AppText variant="caption" color={theme.colors.muted}>Belum punya akun?</AppText><TextLink onPress={() => navigation.replace('Registrasi')}>Daftar</TextLink></View>}>
+    <Header navigation={navigation} title="" />
+    <BrandMark />
+    <View style={{ gap: 6 }}>
+      <AppText variant="title">Masuk ke RUAS</AppText>
+      <AppText variant="body" color={theme.colors.muted}>Lapor kondisi jalan, simpan rute rutin, dan pantau jadwal lari Anda.</AppText>
+    </View>
+    {sessionNotice ? <Notice tone="warning" icon="clock" title={sessionNotice} /> : null}
+    <Field label="Email" placeholder="nama@email.com" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" error={errors.email} returnKeyType="next" />
+    <Field label="Password" placeholder="Masukkan password" value={password} onChangeText={setPassword} password autoCapitalize="none" autoComplete="current-password" textContentType="password" error={errors.password} onSubmitEditing={submit} />
     <Feedback message={action.message} />
-    <Button title="Masuk ke RUAS" onPress={submit} busy={action.busy} />
-    <Notice title="Akses akun melindungi laporan Anda" detail="Konfirmasi dan riwayat tersimpan dengan aman setelah layanan terhubung." icon="shieldLogin" gradient />
-    <View style={[layout.row, { justifyContent: 'center', marginTop: 8, paddingVertical: 22 }]}><AppText variant="caption" color={theme.colors.muted}>Belum memiliki akun?</AppText><TextLink onPress={() => navigation.replace('Registrasi')}>Daftar sekarang</TextLink></View>
+    <Button title="Masuk" onPress={submit} busy={action.busy} />
+    <Notice icon="shield" title="Tetap masuk selama 30 hari" detail="Sesi diperpanjang otomatis dan tersimpan aman di perangkat ini." />
   </Screen>;
 }

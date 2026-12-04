@@ -29,6 +29,7 @@ export async function getDeviceLocation() {
     const coordinate = { latitude: position.coords.latitude, longitude: position.coords.longitude };
     if (!isCoordinate(coordinate)) throw new Error('Posisi GPS tidak valid. Pilih lokasi di peta.');
     const address = await describeLocation(coordinate);
-    return { label: address === 'Titik yang dipilih' ? 'Lokasi saat ini' : address, coordinate, source: 'gps' };
+    const accuracy = Number.isFinite(position.coords.accuracy) ? Math.round(position.coords.accuracy) : null;
+    return { label: address === 'Titik yang dipilih' ? 'Lokasi saat ini' : address, coordinate, accuracy, source: 'gps' };
   } finally { clearTimeout(timer); }
 }

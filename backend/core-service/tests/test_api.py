@@ -10,7 +10,10 @@ from src.config.settings import Settings
 from src.main import create_app
 
 REPORTS = "/api/road-reports"
-SAMPLE = {"latitude": -6.89, "longitude": 107.61, "description": "Genangan di tepi jalan"}
+SAMPLE = {
+    "latitude": -6.89, "longitude": 107.61, "description": "Genangan di tepi jalan",
+    "incident_type": "flood", "severity": "medium",
+}
 
 
 def test_health(anonymous):
@@ -127,6 +130,7 @@ def test_storage_failure_returns_safe_errors(settings):
 def test_openapi_describes_api_and_validation_response(client):
     response = client.get("/api/openapi.json")
     assert response.status_code == 200
+    assert response.json()["info"]["version"] == "1.0.0"
     paths = response.json()["paths"]
     assert {"/api/health", REPORTS, f"{REPORTS}/{{report_id}}"} <= set(paths)
     schema = paths[REPORTS]["post"]["responses"]["422"]["content"]["application/json"]["schema"]

@@ -1,6 +1,6 @@
 # Deployment RUAS pada STB Armbian
 
-Untuk RUAS yang sudah melayani domain publik, gunakan bagian [upgrade STB existing](#upgrade-stb-existing-ke-authentication). Bagian instalasi awal mencatat prosedur rilis `0.1.0` dari branch `feat/backend-deployment`.
+Untuk upgrade ke rilis terbaru, gunakan bagian [Upgrade ke v1.0.0](#upgrade-ke-v100). Bagian [upgrade ke Authentication](#upgrade-stb-existing-ke-authentication) dan instalasi awal di bawahnya mencatat prosedur rilis `0.2.0` dan `0.1.0`, dan pola perintahnya (backup, staging, cutover, rollback) dipakai ulang.
 
 Runbook ini ditujukan untuk operator yang memiliki akses STB dan izin melakukan cutover. Targetnya ZTE B860H dengan RAM sekitar 1,9 GiB, storage internal sekitar 5,7 GB, dan USB di `/mnt/usb-server`. Versi Docker Engine 29.6.0 dan Compose v5.1.4 berasal dari konfigurasi server yang dilaporkan. Periksa keduanya langsung sebelum deployment.
 
@@ -253,3 +253,69 @@ curl -fsS "https://antislop.stei.fun/api/health?check=$(date +%s)"
 ```
 
 Versi lama tetap dapat membaca laporan dan menulis ke tabel yang sudah dimigrasi karena kolom baru memiliki default. Tabel `users`, status verifikasi, dan laporan setelah snapshot tetap berada pada volume yang sama. Selama rollback, endpoint identity dan verifikasi tidak tersedia, dan POST laporan kembali ke perilaku publik versi lama. Backup adalah salinan pemulihan jika database rusak. Pemulihan dari snapshot memerlukan keputusan operator karena snapshot mendahului sebagian penulisan. Prosedur rollback aplikasi ini mempertahankan volume production.
+
+
+## Upgrade ke v1.0.0
+
+Rilis `1.0.0` memakai image `ruas-core:1.0.0` dengan gateway, port host, dan Cloudflare Tunnel yang sama. Ikuti pola [upgrade ke Authentication](#upgrade-stb-existing-ke-authentication): siapkan checkout baru, backup konsisten SQLite, staging pada salinan di port 18080, cutover core, lalu rollback bila perlu. Perbedaannya dicatat di bawah.
+
+### Environment baru
+
+Isi di file env privat operator (misalnya `$RUAS_PRIVATE/production.env`), jangan di repo. `backend/.env.example` hanya berisi placeholder.
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `RUAS_JWT_SECRET` | Ya | Tetap memakai nilai production yang lama. Mengganti nilai ini membatalkan semua token |
+| `ORS_API_KEY` | Untuk rute | Key openrouteservice. Kosong: rute, tempat, peringatan, dan lari aman menjawab `503 CONTRACT_UNAVAILABLE` |
+| `ORS_BASE_URL`, `ORS_GEOCODE_BASE_URL` | Tidak | Bawaan `https://api.heigit.org/openrouteservice` dan `https://api.heigit.org/pelias/v1` |
+| `OPEN_METEO_BASE_URL`, `PETABENCANA_BASE_URL` | Tidak | Kosong berarti memakai endpoint resmi |
+| `RUAS_CERTIFICATION_GUIDE_VERSION`, `RUAS_CERTIFICATION_GUIDE_URL` | Untuk sertifikasi | Versi dan URL publik PDF Panduan Pelaporan. Kosong: panduan dan penerimaan sertifikasi `503` |
+| `PAYMENT_WEBHOOK_SECRET` | Untuk langganan | Minimal 32 karakter acak (`openssl rand -hex 32`). Kosong: checkout dan webhook `503`. Bagikan hanya ke penyedia pembayaran |
+
+Core sekarang terhubung ke network `egress` untuk request keluar ke Open-Meteo, PetaBencana, dan openrouteservice. Port core tetap tidak dipublikasikan. Cloudflare Tunnel tidak perlu diubah; webhook pembayaran masuk lewat `https://antislop.stei.fun/api/payments/webhook`.
+
+### Migrasi saat startup
+
+Migrasi berjalan otomatis, aditif, dan idempoten. Data lama tidak dihapus.
+
+- `users`: kolom `email` (unik) dan `display_name`. Akun lama tetap login dengan username.
+- Tabel baru: `refresh_tokens`, `api_clients`, `account_actions`, `incidents`, `confirmations`, `moderation_logs`, `certifications`, `weather_cache`, `petabencana_reports`, `source_fetches`, `ors_cache`, `saved_routes`, `payment_transactions`, `subscriptions`.
+- `road_reports`: kolom `incident_id` dan status moderasi. `verification_status` lama dibiarkan dan tidak dipakai lagi. Laporan lama tanpa jenis tidak dibuatkan kejadian.
+- `refresh_tokens` dan `api_clients` dari build v1.0.0 awal disalin ulang ke definisi baru (SQLite tidak bisa mengubah CHECK di tempat), dengan semua baris tetap utuh.
+
+Buat backup tepat sebelum cutover dengan fungsi `ruas_backup` dari bagian sebelumnya. Jalankan staging pada salinan backup dan periksa:
+
+```sh
+curl -fsS http://127.0.0.1:18080/api/health
+curl -fsS 'http://127.0.0.1:18080/api/road-reports?limit=1'
+curl -fsS 'http://127.0.0.1:18080/api/incidents?limit=1'
+curl -fsS http://127.0.0.1:18080/api/plans
+curl -fsS http://127.0.0.1:18080/api/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'
+```
+
+Versi harus `1.0.0`, laporan lama tetap terbaca, dan akun lama tetap bisa login.
+
+### Setelah cutover
+
+- Buat ADMIN baru bila perlu: `python -m src.modules.identity.cli <username> --role ADMIN --email <email> --display-name <nama>`.
+- Buat API key `integrasi` untuk layanan integrasi (`POST /api/admin/api-keys`). Key tampil sekali; serahkan ke operator layanan integrasi.
+- Buat API key `mitra` untuk kelompok yang memakai Risk API, satu key per kelompok.
+- Reset password akun yang lupa: `python -m src.modules.identity.cli reset-password <akun> --admin <admin> --reason "..."`.
+
+### Rollback
+
+Rollback memakai image dan konfigurasi `0.2.0` pada volume yang sama, seperti bagian sebelumnya. Migrasi v1.0.0 aditif, sehingga tabel dan kolom lama tetap ada, tetapi rollback ke `0.2.0` dari data v1.0.0 **belum diuji**. Ujilah di stack staging sebelum dibutuhkan. Bila data rusak, pemulihan dari backup sebelum cutover memerlukan keputusan operator, karena penulisan setelah snapshot akan hilang.
+
+### Volume foto (P2, belum aktif)
+
+Foto laporan ditunda, jadi Compose v1.0.0 belum punya volume foto, dan gateway tetap membatasi body 16 KB. Saat endpoint foto dibuat, rencananya:
+
+- volume Docker terpisah (misalnya `core-photos` di `/app/photos`) yang berada di luar database, dengan batas total 2 GB yang ditegakkan aplikasi;
+- `client_max_body_size 600k` khusus path foto di Nginx;
+- penghapusan foto saat kejadian `resolved` atau `expired`, atau saat laporannya dimoderasi.
+
+Sediakan ruang disk sekitar 2 GB di lokasi data root Docker sebelum fitur itu diaktifkan.
+
+### Layanan integrasi
+
+Layanan integrasi sertifikasi **tidak dijalankan di STB**. Jalankan di mesin lain dengan Docker dan arahkan `antislop-int.stei.fun` ke port localhost-nya. Isinya, konfigurasinya, dan cara membuat API key-nya ada di [README integrasi](../../integration/README.md). Selama kontrak LumiSeal belum tersedia, endpoint sertifikasi menjawab `503 CONTRACT_UNAVAILABLE`.
