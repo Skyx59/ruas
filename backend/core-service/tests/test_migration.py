@@ -32,7 +32,9 @@ def test_additive_migration_preserves_legacy_rows_and_accepts_legacy_writes(sett
     initialize_database(settings.db_path)
     with TestClient(create_app(settings)) as client:
         path = f"/api/road-reports/{first_id}"
-        assert client.get(path).json()["verification_status"] == "pending"
+        legacy = client.get(path).json()
+        assert "verification_status" not in legacy
+        assert legacy["incident_id"] is None and legacy["incident_status"] is None
         with connection_to(settings.db_path) as connection:
             row = connection.execute("SELECT * FROM road_reports WHERE id = ?", (first_id,)).fetchone()
             assert tuple(row)[:6] == (*original, "pending")
@@ -46,5 +48,10 @@ def test_additive_migration_preserves_legacy_rows_and_accepts_legacy_writes(sett
             )
             assert connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
         initialize_database(settings.db_path)
-        assert client.get(path).json()["verification_status"] == "verified"
-        assert client.get(f"/api/road-reports/{second_id}").json()["verification_status"] == "pending"
+        # The old column is kept for existing data but no longer drives the API.
+        with connection_to(settings.db_path) as connection:
+            assert connection.execute(
+                "SELECT verification_status, moderation_status FROM road_reports WHERE id = ?", (first_id,)
+            ).fetchone()[:] == ("verified", "visible")
+        assert client.get(path).status_code == 200
+        assert client.get(f"/api/road-reports/{second_id}").json()["description"] == "Laporan lama"

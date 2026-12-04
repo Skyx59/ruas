@@ -1,43 +1,140 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Card, Feedback, GradientCard, Header, Screen, SectionHeading, layout } from '../components/ui';
-import DataNotice from '../components/DataNotice';
-import AccountHero from '../components/AccountHero';
-import V3Icon from '../components/V3Icon';
-import { reportStatus } from '../components/ReportSummary';
+import { Pressable, RefreshControl, View } from 'react-native';
+import { AppText, Avatar, Badge, Button, Card, Feedback, Field, GradientCard, Header, Icon, MenuRow, Screen, SectionHeading, layout } from '../components/ui';
+import { TrustProgress } from '../components/credibility';
+import { ErrorState, LoadingState } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
+import { useResource } from '../hooks/useResource';
+import { ruas } from '../services';
+import { planLabels, tierLabels } from '../services/ruasAdapter';
+import { formatDate, formatNumber, initials, relativeTime } from '../utils/format';
+import { validateDisplayName } from '../utils/validation';
 import { theme } from '../theme';
 
-function MenuItem({ icon, title, description, onPress }) {
-  return <Pressable accessibilityRole="button" onPress={onPress}><Card style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 69, padding: 12 }}><View style={{ padding: 9, backgroundColor: theme.colors.soft, borderRadius: 11 }}><V3Icon name={icon} /></View><View style={[layout.flex, { gap: 4 }]}><AppText variant="label">{title}</AppText><AppText variant="tiny" color={theme.colors.muted}>{description}</AppText></View></Card></Pressable>;
+function certificationText(profile) {
+  const { certification, weight, tier } = profile;
+  const parts = [`Bobot ${formatNumber(weight)}`];
+  if (tier === 'terpercaya') parts.push('Terpercaya');
+  else if (certification.status === 'certified') parts.push(`lulus ${formatDate(certification.completedAt, { weekday: false })}`);
+  else if (certification.status === 'failed') parts.push('belum lulus');
+  else parts.push('belum tersertifikasi');
+  return parts.join(' · ');
+}
+
+function Stat({ value, label, color }) {
+  return <View style={{ flex: 1, alignItems: 'center', gap: 2 }}><AppText variant="number" color={color}>{value ?? '—'}</AppText><AppText variant="tiny" color={theme.colors.muted}>{label}</AppText></View>;
+}
+
+function ReportHistory({ navigation }) {
+  const reports = useResource(() => ruas.myReports(), []);
+  if (reports.status === 'loading' && !reports.data) return <LoadingState message="Memuat riwayat laporan…" height={90} />;
+  if (reports.status === 'error' && !reports.data) return <ErrorState compact error={reports.error} title="Riwayat belum bisa dimuat" onRetry={reports.reload} />;
+  if (!reports.data?.length) return <AppText variant="caption" color={theme.colors.muted}>Belum ada laporan.</AppText>;
+  return <View style={layout.group}>{reports.data.map(report => <Pressable key={report.id} accessibilityRole="button" disabled={!report.incidentId} onPress={() => navigation.navigate('DetailKejadian', { incidentId: report.incidentId })}>
+    <Card style={{ gap: 6, padding: 12 }}>
+      <View style={layout.between}><AppText variant="label">{report.typeLabel} · {report.severityLabel}</AppText>{report.incidentStatusLabel ? <Badge tone={report.incidentStatusTone}>{report.incidentStatusLabel}</Badge> : <Badge tone="muted">Tanpa kejadian</Badge>}</View>
+      <AppText variant="tiny" color={theme.colors.muted} numberOfLines={2}>{report.locationLabel ? `${report.locationLabel} · ` : ''}{relativeTime(report.createdAt)}</AppText>
+    </Card>
+  </Pressable>)}</View>;
+}
+
+function NameEditor({ account, onSave, onDone }) {
+  const [name, setName] = useState(account.displayName || '');
+  const [error, setError] = useState(null);
+  const action = useAction();
+  function save() {
+    const problem = validateDisplayName(name);
+    setError(problem);
+    if (!problem) action.run(() => onSave(name), onDone);
+  }
+  return <Card style={{ gap: 10 }}>
+    <Field label="Nama akun" value={name} onChangeText={setName} maxLength={50} autoComplete="name" error={error} onSubmitEditing={save} />
+    <AppText variant="tiny" color={theme.colors.muted}>Hanya terlihat oleh Anda dan admin RUAS.</AppText>
+    <Feedback message={action.message} />
+    <View style={layout.row}><Button title="Batal" variant="outline" style={layout.flex} onPress={onDone} /><Button title="Simpan" style={layout.flex} busy={action.busy} onPress={save} /></View>
+  </Card>;
 }
 
 export default function ProfileScreen({ navigation }) {
-  const { session, profile, reports, demoEnabled, logout } = useAppContext();
+  const { signedIn, account, profile, profileError, refreshProfile, isAdmin, logout, updateDisplayName } = useAppContext();
   const [panel, setPanel] = useState(null);
   const action = useAction();
-  const history = demoEnabled ? reports : session ? reports.filter(report => report.ownerId === session.account.id) : [];
-  const visible = panel === 'verification' ? history.filter(report => report.status !== 'pending') : history;
-  function toggle(next) { setPanel(previous => previous === next ? null : next); }
-  return <Screen>
-    <Header title="Akun & Profil" subtitle="Kelola akun dan aktivitas perjalanan Anda" />
-    <DataNotice />
-    <AccountHero account={session?.account} />
-    {session && <AppText variant="caption" color={theme.colors.muted}>Username: {session.account.username} · {session.account.role}</AppText>}
-    {!session && <View style={layout.row}><Button title="Login" onPress={() => navigation.navigate('Login')} style={layout.flex} /><Button title="Registrasi" variant="outline" onPress={() => navigation.navigate('Registrasi')} style={layout.flex} /></View>}
-    <View style={layout.section}><SectionHeading>Kontribusi Anda</SectionHeading><GradientCard colors={[theme.colors.surface, '#EFF2FF']} style={{ borderWidth: 1, borderColor: theme.colors.border, borderRadius: 13, padding: 16 }}>
-      <View style={layout.row}>{[['Laporan', 'reports'], ['Terverifikasi', 'verified'], ['Konfirmasi', 'confirmations']].map(([label, key], index) => <View key={key} style={{ flex: 1, gap: 4, paddingLeft: index ? 12 : 4, borderLeftWidth: index ? 1 : 0, borderLeftColor: theme.colors.border }}><AppText style={{ fontFamily: theme.fonts.semibold, fontSize: 23, color: index === 2 ? '#DF8C1B' : theme.colors.primary }}>{session && profile?.statistics?.[key] != null ? String(profile.statistics[key]) : '—'}</AppText><AppText variant="tiny" color={theme.colors.muted}>{label}</AppText></View>)}</View>
-    </GradientCard></View>
-    <View style={layout.section}><SectionHeading>Aktivitas</SectionHeading><MenuItem icon="history" title="Riwayat Laporan" description="Lihat laporan yang pernah dibuat" onPress={() => toggle('history')} /><MenuItem icon="verification" title="Status Verifikasi" description="Pantau laporan dan konfirmasi warga" onPress={() => toggle('verification')} /></View>
-    {['history', 'verification'].includes(panel) && <View style={layout.group}>
-      <AppText variant="label">{demoEnabled ? 'Contoh laporan komunitas · bukan riwayat akun' : panel === 'history' ? 'Riwayat laporan Anda' : 'Status laporan Anda'}</AppText>
-      {!demoEnabled && !session && <AppText variant="caption" color={theme.colors.muted}>Masuk untuk melihat riwayat akun. API belum menyediakan kepemilikan laporan atau statistik kontribusi.</AppText>}
-      {!visible.length && <AppText variant="caption" color={theme.colors.muted}>Belum ada data riwayat yang dapat ditampilkan.</AppText>}
-      {visible.map(report => <Pressable key={report.id} accessibilityRole="button" onPress={() => navigation.navigate('DetailLaporan', { reportId: report.id })}><Card><AppText variant="label">{report.title}</AppText><Badge tone={reportStatus[report.status]?.tone}>{reportStatus[report.status]?.label || 'Status belum dipetakan'}</Badge></Card></Pressable>)}
-    </View>}
-    <View style={layout.section}><SectionHeading>Pengaturan</SectionHeading><MenuItem icon="about" title="Tentang RUAS" description="Informasi aplikasi dan layanan" onPress={() => toggle('about')} />{panel === 'about' && <AppText variant="caption" color={theme.colors.muted}>RUAS membantu membandingkan perjalanan berdasarkan kondisi jalan dan risiko relatif. Data demo hanya pratinjau. Integrasi layanan nyata menunggu kontrak RUAS, StepSafe, dan Health.</AppText>}</View>
-    {session && <Pressable accessibilityRole="button" accessibilityLabel="Keluar dari akun" disabled={action.busy} onPress={() => action.run(logout)} style={[layout.row, { padding: 8 }]}><V3Icon name="logout" /><AppText variant="caption" color={theme.colors.danger}>{action.busy ? 'Mengakhiri sesi…' : 'Keluar dari Akun'}</AppText></Pressable>}
+  const credibility = useResource(() => ruas.credibility(), [signedIn, profile?.tier], { enabled: signedIn });
+  const queue = useResource(() => ruas.disputedIncidents(), [signedIn, isAdmin], { enabled: signedIn && isAdmin });
+  const toggle = next => setPanel(previous => (previous === next ? null : next));
+
+  const about = <Card style={{ gap: 6 }}>
+    <AppText variant="label">RUAS 1.0.0</AppText>
+    <AppText variant="caption" color={theme.colors.muted}>RUAS membandingkan rute berdasarkan laporan warga, cuaca, dan data banjir. Risiko adalah perkiraan, bukan jaminan keselamatan.</AppText>
+    <AppText variant="tiny" color={theme.colors.muted}>Rute dan pencarian tempat: © openrouteservice, data © OpenStreetMap contributors. Cuaca: Open-Meteo. Laporan banjir: PetaBencana.id.</AppText>
+  </Card>;
+
+  if (!signedIn) {
+    return <Screen>
+      <Header title="Akun" subtitle="Profil dan kontribusi Anda" />
+      <GradientCard style={{ gap: 12 }}>
+        <View style={[layout.row, { gap: 14 }]}><Avatar label="?" size={56} /><View style={layout.flex}><AppText variant="heading" color={theme.colors.surface}>Belum masuk</AppText><AppText variant="caption" color="#DDE4FF">Masuk untuk melapor, mengonfirmasi kejadian, dan menyimpan rute.</AppText></View></View>
+      </GradientCard>
+      <View style={layout.row}><Button title="Masuk" style={layout.flex} onPress={() => navigation.navigate('Login')} /><Button title="Daftar" variant="outline" style={layout.flex} onPress={() => navigation.navigate('Registrasi')} /></View>
+      <SectionHeading>Tentang RUAS</SectionHeading>
+      {about}
+    </Screen>;
+  }
+
+  const track = credibility.data?.trackRecord;
+  return <Screen refreshControl={<RefreshControl refreshing={false} onRefresh={() => { refreshProfile().catch(() => {}); credibility.reload(); }} />}>
+    <Header title="Akun" subtitle={isAdmin ? 'Akun admin RUAS' : 'Profil dan kontribusi Anda'} />
+    <GradientCard style={{ gap: 14 }}>
+      <View style={[layout.row, { gap: 14 }]}>
+        <Avatar label={initials(account.displayName || account.email)} size={56} />
+        <View style={[layout.flex, { gap: 4 }]}>
+          <AppText variant="heading" color={theme.colors.surface} numberOfLines={1}>{account.displayName || 'Nama belum diisi'}</AppText>
+          <AppText variant="tiny" color="#DDE4FF" numberOfLines={1}>{account.email}</AppText>
+          <View style={[layout.row, { gap: 6, flexWrap: 'wrap' }]}>
+            {isAdmin && <Badge tone="light">Admin</Badge>}
+            {profile && <Badge tone={profile.tier === 'baru' ? 'light' : 'success'}>{tierLabels[profile.tier]}</Badge>}
+            {profile && <Badge tone={profile.plan.code === 'plus' ? 'plus' : 'muted'}>{planLabels[profile.plan.code]}</Badge>}
+          </View>
+        </View>
+      </View>
+      {credibility.data?.progress && <View style={{ padding: 12, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.1)' }}>
+        <TrustProgress progress={credibility.data.progress} light />
+      </View>}
+    </GradientCard>
+    {!profile && !profileError && <LoadingState message="Memuat profil…" height={80} />}
+    {profileError && !profile && <ErrorState compact error={profileError} title="Profil belum bisa dimuat" onRetry={() => refreshProfile().catch(() => {})} />}
+
+    <Card style={{ flexDirection: 'row', paddingVertical: 16 }}>
+      <Stat value={profile?.statistics.reports} label="Laporan" color={theme.colors.primary} />
+      <View style={{ width: 1, backgroundColor: theme.colors.border }} />
+      <Stat value={track?.supported} label="Terdukung" color={theme.colors.success} />
+      <View style={{ width: 1, backgroundColor: theme.colors.border }} />
+      <Stat value={profile?.statistics.confirmations} label="Konfirmasi" color="#DF8C1B" />
+    </Card>
+
+    <SectionHeading>Aktivitas</SectionHeading>
+    <Card style={{ paddingVertical: 4, gap: 0 }}>
+      {isAdmin && <MenuRow icon="users" tone="danger" title="Moderator" description="Antrean dan API key" onPress={() => navigation.navigate('AntreanModerasi')}
+        trailing={queue.data?.length ? <Badge tone="danger">{queue.data.length} antrean</Badge> : null} />}
+      <MenuRow icon="file-text" title="Riwayat laporan" description={profile ? `${profile.statistics.reports} laporan` : 'Laporan yang pernah Anda kirim'} onPress={() => toggle('history')} />
+      <MenuRow icon="award" title="Kredibilitas dan sertifikasi" description={profile ? certificationText(profile) : 'Tingkat pelapor dan sertifikasi'} onPress={() => navigation.navigate('SertifikasiPelapor')} />
+      <MenuRow icon="star" title="RUAS Plus" description="Rute tersimpan dan peringatan" onPress={() => navigation.navigate('PaketPlus')} trailing={<Badge tone="plus">PLUS</Badge>} />
+      <MenuRow icon="info" title="Tentang RUAS" description="Versi 1.0 · atribusi peta" onPress={() => toggle('about')} last />
+    </Card>
+    {panel === 'history' && <ReportHistory navigation={navigation} />}
+    {panel === 'about' && about}
+
+    <SectionHeading>Keamanan akun</SectionHeading>
+    <Card style={{ paddingVertical: 4, gap: 0 }}>
+      <MenuRow icon="user" title="Nama akun" description={account.displayName || 'Belum diisi'} onPress={() => toggle('name')} />
+      <MenuRow icon="lock" title="Ganti password" description="Semua perangkat akan keluar dari akun" onPress={() => navigation.navigate('GantiPassword')} last />
+    </Card>
+    {panel === 'name' && <NameEditor account={account} onSave={updateDisplayName} onDone={() => setPanel(null)} />}
+
     <Feedback message={action.message} />
+    <Pressable accessibilityRole="button" accessibilityLabel="Keluar dari akun" disabled={action.busy} onPress={() => action.run(logout)} style={[layout.row, { paddingVertical: 8 }]}>
+      <Icon name="log-out" size={18} color={theme.colors.danger} /><AppText variant="label" color={theme.colors.danger}>{action.busy ? 'Mengakhiri sesi…' : 'Keluar dari akun'}</AppText>
+    </Pressable>
   </Screen>;
 }

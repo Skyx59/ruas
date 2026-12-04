@@ -1,39 +1,58 @@
 import { useState } from 'react';
-import { View } from 'react-native';
-import { AppText, Button, Feedback, Field, Header, Notice, Screen, TextLink, layout } from '../components/ui';
+import { Linking, Pressable, View } from 'react-native';
+import { AppText, Button, Feedback, Field, Header, Icon, Screen, TextLink, layout } from '../components/ui';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
-import { validateCredentials } from '../utils/validation';
+import { useResource } from '../hooks/useResource';
+import { ruas } from '../services';
+import { passwordStrength, validateCredentials } from '../utils/validation';
 import { theme } from '../theme';
+import { BrandMark } from './LoginScreen';
+
+const strengthColors = [theme.colors.danger, theme.colors.warning, theme.colors.success, theme.colors.success];
 
 export default function RegisterScreen({ navigation }) {
   const { register } = useAppContext();
-  const [values, setValues] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+  const [values, setValues] = useState({ displayName: '', email: '', password: '', confirmPassword: '', acceptedGuide: false });
   const [errors, setErrors] = useState({});
-  const [acceptedEmail, setAcceptedEmail] = useState(null);
   const action = useAction();
+  const guide = useResource(() => ruas.guide(), []);
+  const strength = passwordStrength(values.password);
   function update(key, value) { setValues(previous => ({ ...previous, [key]: value })); }
+
   function submit() {
     const next = validateCredentials(values, true);
     setErrors(next);
     if (Object.keys(next).length) return;
-    action.run(() => register({ name: values.name.trim(), email: values.email.trim(), password: values.password }), result => {
-      if (result?.accepted !== true) return action.setMessage('Adapter registrasi belum mengonfirmasi pembuatan akun. Sesi tidak dibuat.');
-      setAcceptedEmail(values.email.trim());
-      setValues(previous => ({ ...previous, password: '', confirmPassword: '' }));
-    });
+    action.run(() => register({ displayName: values.displayName.trim(), email: values.email.trim(), password: values.password }), () => navigation.popTo('MainTabs', { screen: 'Profil' }));
   }
-  return <Screen contentStyle={{ gap: 18 }}>
-    <Header title="" navigation={navigation} />
-    <Header title="Buat Akun RUAS" subtitle="Bergabung untuk membantu pengguna jalan." />
-    <Notice title="Pendaftaran online belum tersedia" detail="Endpoint registrasi belum disediakan backend RUAS. Form dapat divalidasi, tetapi akun belum dapat dibuat dari aplikasi." icon="shieldRegister" gradient />
-    <Field label="Nama Lengkap" placeholder="Masukkan nama lengkap" value={values.name} onChangeText={value => update('name', value)} autoComplete="name" error={errors.name} />
+
+  return <Screen footer={<View style={[layout.row, { justifyContent: 'center', paddingVertical: 8 }]}><AppText variant="caption" color={theme.colors.muted}>Sudah punya akun?</AppText><TextLink onPress={() => navigation.replace('Login')}>Masuk</TextLink></View>}>
+    <Header navigation={navigation} title="" />
+    <BrandMark />
+    <View style={{ gap: 6 }}>
+      <AppText variant="title">Buat akun</AppText>
+      <AppText variant="body" color={theme.colors.muted}>Gratis. Laporan pertama Anda langsung tercatat.</AppText>
+    </View>
+    <Field label="Nama lengkap" placeholder="Nama Anda" value={values.displayName} onChangeText={value => update('displayName', value)} autoComplete="name" textContentType="name" maxLength={50} error={errors.displayName} />
+    <AppText variant="tiny" color={theme.colors.muted} style={{ marginTop: -6 }}>Hanya terlihat oleh Anda dan admin RUAS, tidak ditampilkan ke publik.</AppText>
     <Field label="Email" placeholder="nama@email.com" value={values.email} onChangeText={value => update('email', value)} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" error={errors.email} />
-    <Field label="Password" placeholder="Minimal 8 karakter" value={values.password} onChangeText={value => update('password', value)} password registration autoCapitalize="none" autoComplete="new-password" error={errors.password} />
-    <Field label="Konfirmasi Password" placeholder="Ulangi password" value={values.confirmPassword} onChangeText={value => update('confirmPassword', value)} password registration autoCapitalize="none" autoComplete="new-password" error={errors.confirmPassword} />
-    <AppText variant="tiny" color={theme.colors.muted}>Password harus sesuai dan minimal 8 karakter.</AppText>
+    <Field label="Password" placeholder="Minimal 12 karakter" value={values.password} onChangeText={value => update('password', value)} password autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" error={errors.password}
+      hint={values.password ? <View style={{ gap: 5 }}>
+        <View style={[layout.row, { gap: 4 }]}>{[1, 2, 3].map(level => <View key={level} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: strength.level >= level ? strengthColors[strength.level] : theme.colors.border }} />)}</View>
+        <AppText variant="tiny" color={strengthColors[strength.level]}>{strength.label}</AppText>
+      </View> : null} />
+    <Field label="Konfirmasi password" placeholder="Ulangi password" value={values.confirmPassword} onChangeText={value => update('confirmPassword', value)} password autoCapitalize="none" autoComplete="new-password" error={errors.confirmPassword} />
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: values.acceptedGuide }} onPress={() => update('acceptedGuide', !values.acceptedGuide)} style={[layout.row, { alignItems: 'flex-start' }]}>
+      <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: values.acceptedGuide ? theme.colors.primary : theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}>{values.acceptedGuide && <Icon name="check" size={14} color={theme.colors.surface} />}</View>
+      <View style={layout.flex}>
+        <AppText variant="caption">Saya sudah membaca Panduan Pelaporan RUAS</AppText>
+        {guide.data ? <TextLink onPress={() => Linking.openURL(guide.data.pdfUrl)}>Buka panduan versi {guide.data.version}</TextLink>
+          : <AppText variant="tiny" color={theme.colors.muted}>{guide.status === 'error' ? 'Panduan belum tersedia di server.' : 'Memuat panduan…'}</AppText>}
+      </View>
+    </Pressable>
+    <Feedback message={errors.acceptedGuide} />
     <Feedback message={action.message} />
-    {acceptedEmail ? <><AppText variant="caption" color={theme.colors.success}>Registrasi dikonfirmasi layanan RUAS. Silakan masuk dengan akun Anda.</AppText><Button title="Lanjut ke Login" onPress={() => navigation.replace('Login', { email: acceptedEmail })} /></> : <Button title="Daftar Akun" busy={action.busy} onPress={submit} />}
-    <View style={[layout.row, { justifyContent: 'center', marginTop: 8, paddingVertical: 22 }]}><AppText variant="caption" color={theme.colors.muted}>Sudah memiliki akun?</AppText><TextLink onPress={() => navigation.replace('Login')}>Masuk</TextLink></View>
+    <Button title="Buat akun" onPress={submit} busy={action.busy} />
   </Screen>;
 }

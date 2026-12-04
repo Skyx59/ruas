@@ -1,100 +1,185 @@
 import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import Feather from '@expo/vector-icons/Feather';
 import { theme } from '../theme';
-import V3Icon from './V3Icon';
+
+export function Icon({ name, size = 20, color = theme.colors.primary, style }) {
+  return <Feather name={name} size={size} color={color} style={style} />;
+}
 
 export function AppText({ children, variant = 'body', color, style, ...props }) {
   return <Text {...props} style={[styles.text, textVariants[variant], color && { color }, style]}>{children}</Text>;
 }
 
-export function Screen({ children, contentStyle, scroll = true }) {
+export function Screen({ children, contentStyle, scroll = true, footer, refreshControl }) {
   const navigation = useNavigation();
-  const isTab = navigation.getState().type === 'tab';
-  const paddingBottom = 16;
-  const content = scroll ? <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom }, contentStyle]}>{children}</ScrollView> : <View style={[styles.content, styles.flex, { paddingBottom }, contentStyle]}>{children}</View>;
-  return <SafeAreaView edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={styles.screen}><KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? undefined : 'height'}>{content}</KeyboardAvoidingView></SafeAreaView>;
+  const isTab = navigation.getState?.()?.type === 'tab';
+  const content = scroll
+    ? <ScrollView refreshControl={refreshControl} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</ScrollView>
+    : <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>;
+  return <SafeAreaView edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={styles.screen}>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {content}
+      {footer && <View style={styles.footer}>{footer}</View>}
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
 }
 
+/** Judul halaman. Dengan `navigation`, tombol kembali ditampilkan seperti di Figma. */
 export function Header({ title, subtitle, navigation, trailing, brand = false }) {
   return <View style={styles.header}>
-    <View style={styles.row}>
-      {navigation && <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={() => navigation.goBack()} hitSlop={10}><V3Icon name="back" /></Pressable>}
-      <View style={[styles.row, styles.flex]}><AppText variant="title" style={brand && { fontSize: 23 }}>{title}</AppText>{brand && <V3Icon name="brand" />}</View>
-      {trailing}
+    {navigation && <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={() => navigation.goBack()} hitSlop={8} style={styles.backButton}><Icon name="chevron-left" size={22} color={theme.colors.dark} /></Pressable>}
+    <View style={[styles.flex, { gap: 3 }]}>
+      {brand && <View style={styles.row}><Icon name="git-merge" size={14} /><AppText variant="tinyStrong" color={theme.colors.primary} style={{ letterSpacing: 1 }}>RUAS</AppText></View>}
+      <AppText variant={navigation ? 'heading' : 'title'} color={theme.colors.dark} style={navigation && { fontSize: 19, lineHeight: 25, fontFamily: theme.fonts.bold }}>{title}</AppText>
+      {subtitle ? <AppText variant="caption" color={theme.colors.muted}>{subtitle}</AppText> : null}
     </View>
-    {subtitle && <AppText variant="caption" color={theme.colors.muted}>{subtitle}</AppText>}
+    {trailing}
   </View>;
+}
+
+export function IconButton({ icon, onPress, accessibilityLabel, filled = false, dot = false }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} hitSlop={6} style={[styles.iconButton, filled && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}>
+    <Icon name={icon} size={20} color={filled ? theme.colors.surface : theme.colors.dark} />
+    {dot && <View style={styles.dot} />}
+  </Pressable>;
 }
 
 export function Card({ children, style }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function GradientCard({ children, colors = [theme.colors.dark, theme.colors.primary], style }) {
-  return <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.gradient, style]}>{children}</LinearGradient>;
+export function GradientCard({ children, colors = [theme.colors.dark, '#2B4795'], style }) {
+  return <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.gradient, style]}>{children}</LinearGradient>;
 }
 
-export function Button({ title, onPress, variant = 'primary', busy = false, disabled = false, small = false, icon, style }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.button, variant === 'outline' && styles.buttonOutline, small && styles.buttonSmall, (disabled || busy) && { opacity: 0.6 }, pressed && { opacity: 0.8 }, style]}>
-    <AppText variant={small ? 'tinyStrong' : 'button'} color={variant === 'outline' ? theme.colors.primary : theme.colors.surface}>{busy ? 'Memproses…' : title}</AppText>
-    {icon && <V3Icon name={icon} />}
+export function Button({ title, onPress, variant = 'primary', busy = false, disabled = false, small = false, icon, style, accessibilityLabel }) {
+  const outline = variant === 'outline';
+  const danger = variant === 'danger';
+  const ghost = variant === 'ghost';
+  const color = outline || ghost ? theme.colors.primary : danger ? theme.colors.danger : theme.colors.surface;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || title} accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress}
+    style={({ pressed }) => [styles.button, outline && styles.buttonOutline, danger && styles.buttonDanger, ghost && styles.buttonGhost, small && styles.buttonSmall, (disabled || busy) && { opacity: 0.55 }, pressed && { opacity: 0.8 }, style]}>
+    {busy ? <ActivityIndicator size="small" color={color} /> : icon ? <Icon name={icon} size={small ? 15 : 18} color={color} /> : null}
+    <AppText variant={small ? 'tinyStrong' : 'button'} color={color}>{busy ? 'Memproses…' : title}</AppText>
   </Pressable>;
 }
 
-export function TextLink({ children, onPress, color = theme.colors.primary, style }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={style}><AppText variant="tinyStrong" color={color}>{children}</AppText></Pressable>;
+export function TextLink({ children, onPress, color = theme.colors.primary, style, disabled = false }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} hitSlop={8} style={[style, disabled && { opacity: 0.5 }]}><AppText variant="tinyStrong" color={color}>{children}</AppText></Pressable>;
 }
 
-export function SectionHeading({ children, action, onAction }) {
-  return <View style={styles.between}><AppText variant="heading">{children}</AppText>{action && <TextLink onPress={onAction}>{action}</TextLink>}</View>;
+export function SectionHeading({ children, action, onAction, right }) {
+  return <View style={styles.between}><AppText variant="heading" color={theme.colors.dark}>{children}</AppText>{right}{action && <TextLink onPress={onAction}>{action}</TextLink>}</View>;
 }
 
-export function Field({ label, error, password = false, registration = false, icon, style, inputStyle, ...props }) {
+export function Field({ label, error, password = false, icon, style, inputStyle, hint, ...props }) {
   const [visible, setVisible] = useState(false);
   return <View style={[styles.fieldGroup, style]}>
     {label && <AppText variant="label">{label}</AppText>}
     <View style={[styles.inputRow, error && { borderColor: theme.colors.danger }]}>
-      {icon && <V3Icon name={icon} />}
+      {icon && <Icon name={icon} size={18} color={theme.colors.muted} />}
       <TextInput {...props} accessibilityLabel={props.accessibilityLabel || label || props.placeholder} placeholderTextColor={theme.colors.muted} secureTextEntry={password && !visible} style={[styles.input, inputStyle]} />
-      {password && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Sembunyikan password' : 'Tampilkan password'} onPress={() => setVisible(value => !value)} hitSlop={10}><V3Icon name={registration ? 'eyeRegister' : 'eye'} /></Pressable>}
+      {password && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Sembunyikan password' : 'Tampilkan password'} onPress={() => setVisible(value => !value)} hitSlop={10}><Icon name={visible ? 'eye-off' : 'eye'} size={19} color={theme.colors.muted} /></Pressable>}
     </View>
+    {hint}
     <Feedback message={error} />
   </View>;
 }
 
-export function Chips({ options, value, onChange, tone = 'primary' }) {
+/** Pilihan berbentuk pil (filter, preferensi, keparahan). */
+export function Chips({ options, value, onChange, tone = 'primary', scroll = false }) {
   const palette = {
     primary: [theme.colors.primary, theme.colors.surface, theme.colors.primary],
-    success: [theme.colors.successSoft, theme.colors.success, theme.colors.success],
     warning: [theme.colors.warningSoft, theme.colors.warning, theme.colors.yellow],
-    danger: [theme.colors.dangerSoft, theme.colors.danger, theme.colors.danger],
-  }[tone];
-  return <View style={styles.chips}>{options.map(option => {
+  }[tone] || [theme.colors.primary, theme.colors.surface, theme.colors.primary];
+  const items = options.map(option => {
     const key = typeof option === 'string' ? option : option.value;
     const label = typeof option === 'string' ? option : option.label;
     const selected = key === value;
-    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} aria-pressed={selected} key={key} onPress={() => onChange(key)} style={[styles.chip, selected && { backgroundColor: palette[0], borderColor: palette[2] }]}>
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} key={key} onPress={() => onChange(key)} style={[styles.chip, !scroll && styles.flex, selected && { backgroundColor: palette[0], borderColor: palette[2] }]}>
       <AppText variant="tinyStrong" color={selected ? palette[1] : theme.colors.text}>{label}</AppText>
+    </Pressable>;
+  });
+  return scroll ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{items}</ScrollView> : <View style={styles.chips}>{items}</View>;
+}
+
+/** Kontrol tersegmentasi (Kendaraan / Jalan kaki). */
+export function Segmented({ options, value, onChange }) {
+  return <View style={styles.segmented}>{options.map(option => {
+    const selected = option.value === value;
+    return <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => onChange(option.value)} style={[styles.segment, selected && styles.segmentSelected]}>
+      {option.icon && <Icon name={option.icon} size={16} color={selected ? theme.colors.primary : theme.colors.muted} />}
+      <AppText variant="tinyStrong" color={selected ? theme.colors.primary : theme.colors.muted}>{option.label}</AppText>
     </Pressable>;
   })}</View>;
 }
 
-export function Badge({ children, tone = 'primary' }) {
-  const palette = { primary: [theme.colors.soft, theme.colors.primary], success: [theme.colors.successSoft, theme.colors.success], warning: [theme.colors.warningSoft, theme.colors.warning], danger: [theme.colors.dangerSoft, theme.colors.danger] }[tone] || [theme.colors.soft, theme.colors.primary];
-  return <View style={[styles.badge, { backgroundColor: palette[0] }]}><AppText variant="tinyStrong" color={palette[1]}>{children}</AppText></View>;
+const badgePalette = {
+  primary: [theme.colors.soft, theme.colors.primary],
+  success: [theme.colors.successSoft, theme.colors.success],
+  warning: [theme.colors.warningSoft, theme.colors.warning],
+  danger: [theme.colors.dangerSoft, theme.colors.danger],
+  muted: ['#EEF1F6', theme.colors.muted],
+  plus: [theme.colors.yellow, theme.colors.dark],
+  light: ['rgba(255,255,255,0.92)', theme.colors.primary],
+};
+
+export function Badge({ children, tone = 'primary', style }) {
+  const palette = badgePalette[tone] || badgePalette.primary;
+  return <View style={[styles.badge, { backgroundColor: palette[0] }, style]}><AppText variant="tinyStrong" color={palette[1]}>{children}</AppText></View>;
 }
 
-export function Notice({ title, detail, icon = 'shield', warning = false, gradient = false }) {
-  const content = <><V3Icon name={icon} /><View style={styles.flex}><AppText variant="tinyStrong" color={warning ? theme.colors.text : theme.colors.primary}>{title}</AppText>{detail && <AppText variant="tiny" color={theme.colors.muted} style={{ marginTop: 5 }}>{detail}</AppText>}</View></>;
-  const style = [styles.notice, { backgroundColor: warning ? theme.colors.warningSoft : theme.colors.soft }];
-  return gradient ? <GradientCard colors={warning ? ['#FFF9EB', '#FFF0D9'] : ['#EDF2FF', '#F8FAFF']} style={style}>{content}</GradientCard> : <View style={style}>{content}</View>;
+export function Notice({ title, detail, icon = 'info', tone = 'primary', onPress, trailing }) {
+  const palette = { primary: [theme.colors.soft, theme.colors.primary], warning: [theme.colors.warningSoft, theme.colors.warning], danger: [theme.colors.dangerSoft, theme.colors.danger], success: [theme.colors.successSoft, theme.colors.success] }[tone];
+  const content = <View style={[styles.notice, { backgroundColor: palette[0] }]}>
+    <Icon name={icon} size={18} color={palette[1]} style={{ marginTop: 1 }} />
+    <View style={styles.flex}>
+      {title && <AppText variant="label" color={tone === 'primary' ? theme.colors.dark : palette[1]}>{title}</AppText>}
+      {detail && <AppText variant="tiny" color={tone === 'primary' ? theme.colors.muted : palette[1]} style={title && { marginTop: 2 }}>{detail}</AppText>}
+    </View>
+    {trailing || (onPress && <Icon name="chevron-right" size={18} color={theme.colors.muted} />)}
+  </View>;
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress}>{content}</Pressable> : content;
 }
 
-export function Feedback({ message, neutral = false }) {
-  return message ? <AppText accessibilityLiveRegion="polite" variant="caption" color={neutral ? theme.colors.muted : theme.colors.danger}>{message}</AppText> : null;
+export function Feedback({ message, neutral = false, success = false }) {
+  return message ? <AppText accessibilityLiveRegion="polite" variant="caption" color={success ? theme.colors.success : neutral ? theme.colors.muted : theme.colors.danger}>{message}</AppText> : null;
+}
+
+export function ProgressBar({ value, max, color = theme.colors.primary, track = theme.colors.border, height = 6 }) {
+  const ratio = Number.isFinite(value) && Number.isFinite(max) && max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  return <View style={{ height, borderRadius: height, backgroundColor: track, overflow: 'hidden' }}><View style={{ width: `${ratio * 100}%`, height, backgroundColor: color, borderRadius: height }} /></View>;
+}
+
+export function Avatar({ label, size = 40, tone = 'primary' }) {
+  const palette = tone === 'warning' ? [theme.colors.warningSoft, theme.colors.warning] : [theme.colors.soft, theme.colors.primary];
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: palette[0], alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: theme.colors.surface }}>
+    <AppText style={{ fontFamily: theme.fonts.bold, fontSize: size * 0.36, color: palette[1] }}>{label}</AppText>
+  </View>;
+}
+
+/** Baris menu dengan ikon kotak, judul, keterangan, dan chevron (Profil, Moderator). */
+export function MenuRow({ icon, title, description, onPress, trailing, tone = 'primary', last = false }) {
+  const palette = tone === 'danger' ? [theme.colors.dangerSoft, theme.colors.danger] : [theme.colors.soft, theme.colors.primary];
+  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.menuRow, !last && styles.menuDivider]}>
+    <View style={[styles.menuIcon, { backgroundColor: palette[0] }]}><Icon name={icon} size={18} color={palette[1]} /></View>
+    <View style={[styles.flex, { gap: 2 }]}><AppText variant="label">{title}</AppText>{description ? <AppText variant="tiny" color={theme.colors.muted}>{description}</AppText> : null}</View>
+    {trailing}
+    <Icon name="chevron-right" size={18} color={theme.colors.muted} />
+  </Pressable>;
+}
+
+export function Divider() {
+  return <View style={layout.divider} />;
+}
+
+/** Baris label-nilai di kartu informasi (Detail Kejadian, Pembayaran). */
+export function InfoRow({ label, value, children, strong = false, last = false }) {
+  return <><View style={[styles.between, { minHeight: 34 }]}><AppText variant="caption" color={strong ? theme.colors.text : theme.colors.muted} style={strong && { fontFamily: theme.fonts.semibold }}>{label}</AppText>{children || <AppText variant="label">{value}</AppText>}</View>{!last && <Divider />}</>;
 }
 
 export const layout = StyleSheet.create({
@@ -104,37 +189,51 @@ export const layout = StyleSheet.create({
   group: { gap: 10 },
   section: { gap: 12 },
   divider: { height: 1, backgroundColor: theme.colors.border },
+  center: { alignItems: 'center', justifyContent: 'center' },
 });
 
 const textVariants = StyleSheet.create({
-  title: { fontFamily: theme.fonts.bold, fontSize: 21, lineHeight: 28, color: theme.colors.dark },
-  heading: { fontFamily: theme.fonts.semibold, fontSize: 16, lineHeight: 21 },
+  title: { fontFamily: theme.fonts.bold, fontSize: 24, lineHeight: 31, color: theme.colors.dark },
+  heading: { fontFamily: theme.fonts.semibold, fontSize: 16, lineHeight: 22 },
   body: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20 },
   label: { fontFamily: theme.fonts.semibold, fontSize: 13, lineHeight: 18 },
-  caption: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 19 },
-  tiny: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 17 },
+  caption: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 18 },
+  tiny: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 16 },
   tinyStrong: { fontFamily: theme.fonts.semibold, fontSize: 11, lineHeight: 16 },
   button: { fontFamily: theme.fonts.semibold, fontSize: 14, lineHeight: 19 },
+  number: { fontFamily: theme.fonts.bold, fontSize: 22, lineHeight: 28 },
 });
 
 const styles = StyleSheet.create({
   text: { color: theme.colors.text, flexShrink: 1 },
   flex: { flex: 1 },
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 12, flexGrow: 1 },
-  header: { gap: 4, marginBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  card: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, padding: 14, gap: 10, boxShadow: '0px 3px 11px rgba(23,46,98,0.05)' },
-  gradient: { padding: 16, borderRadius: 16, overflow: 'hidden' },
-  button: { minHeight: 48, borderRadius: 12, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 12 },
+  screen: { flex: 1, backgroundColor: theme.colors.background },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 14, flexGrow: 1 },
+  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 8, backgroundColor: theme.colors.background },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
+  backButton: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 9, right: 10, width: 7, height: 7, borderRadius: 4, backgroundColor: theme.colors.danger },
+  card: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 16, padding: 14, gap: 10, boxShadow: '0px 3px 11px rgba(23,46,98,0.05)' },
+  gradient: { padding: 16, borderRadius: 18, overflow: 'hidden' },
+  button: { minHeight: 48, borderRadius: 13, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
   buttonOutline: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
-  buttonSmall: { minHeight: 32, paddingVertical: 6, borderRadius: 9 },
+  buttonDanger: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.danger },
+  buttonGhost: { backgroundColor: theme.colors.soft },
+  buttonSmall: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, alignSelf: 'flex-start' },
   fieldGroup: { gap: 8 },
-  inputRow: { minHeight: 49, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  input: { flex: 1, minWidth: 0, minHeight: 47, paddingVertical: 12, color: theme.colors.text, fontSize: 13, fontFamily: theme.fonts.regular, outlineStyle: 'none' },
+  inputRow: { minHeight: 50, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  input: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 12, color: theme.colors.text, fontSize: 13, fontFamily: theme.fonts.regular, outlineStyle: 'none' },
   chips: { flexDirection: 'row', gap: 8 },
-  chip: { flex: 1, minWidth: 0, minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 },
-  badge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, alignSelf: 'flex-start' },
-  notice: { flexDirection: 'row', gap: 12, padding: 12, borderRadius: 12, alignItems: 'flex-start' },
+  chip: { minHeight: 38, borderRadius: 19, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  segmented: { flexDirection: 'row', flex: 1, padding: 4, borderRadius: 13, backgroundColor: theme.colors.soft },
+  segment: { flex: 1, minHeight: 38, borderRadius: 10, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  segmentSelected: { backgroundColor: theme.colors.surface, boxShadow: '0px 1px 4px rgba(23,46,98,0.08)' },
+  badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, alignSelf: 'flex-start' },
+  notice: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 13, alignItems: 'flex-start' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  menuDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  menuIcon: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

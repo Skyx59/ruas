@@ -3,13 +3,22 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../screens/HomeScreen';
 import MapScreen from '../screens/MapScreen';
-import RouteRecommendationScreen from '../screens/RouteRecommendationScreen';
 import ReportFormScreen from '../screens/ReportFormScreen';
-import ReportDetailScreen from '../screens/ReportDetailScreen';
-import HealthFacilitiesScreen from '../screens/HealthFacilitiesScreen';
+import SavedRoutesScreen from '../screens/SavedRoutesScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import RouteRecommendationScreen from '../screens/RouteRecommendationScreen';
+import IncidentDetailScreen from '../screens/IncidentDetailScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
+import CertificationScreen from '../screens/CertificationScreen';
+import TrainTrackerLinkScreen from '../screens/TrainTrackerLinkScreen';
+import RunScheduleScreen from '../screens/RunScheduleScreen';
+import PlansScreen from '../screens/PlansScreen';
+import PaymentScreen from '../screens/PaymentScreen';
+import ModerationQueueScreen from '../screens/ModerationQueueScreen';
+import IncidentModerationScreen from '../screens/IncidentModerationScreen';
+import ApiKeysScreen from '../screens/ApiKeysScreen';
+import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import BottomTabBar from './BottomTabBar';
 import { theme } from '../theme';
 
@@ -22,7 +31,7 @@ function MainTabs() {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Peta" component={MapScreen} />
       <Tab.Screen name="Lapor" component={ReportFormScreen} />
-      <Tab.Screen name="Faskes" component={HealthFacilitiesScreen} />
+      <Tab.Screen name="RuteSaya" component={SavedRoutesScreen} options={{ title: 'Rute Saya' }} />
       <Tab.Screen name="Profil" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -34,10 +43,19 @@ export default function RootNavigator() {
       <Stack.Navigator initialRouteName="MainTabs" screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="RekomendasiRute" component={RouteRecommendationScreen} />
-        <Stack.Screen name="DetailLaporan" component={ReportDetailScreen} options={{ title: 'Detail laporan' }} />
-        <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Login' }} />
-        <Stack.Screen name="PilihLokasi" component={MapScreen} options={{ presentation: 'modal', gestureEnabled: true, title: 'Pilih lokasi' }} />
-        <Stack.Screen name="Registrasi" component={RegisterScreen} options={{ title: 'Registrasi' }} />
+        <Stack.Screen name="DetailKejadian" component={IncidentDetailScreen} />
+        <Stack.Screen name="PilihLokasi" component={MapScreen} options={{ presentation: 'modal', gestureEnabled: true }} />
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Registrasi" component={RegisterScreen} />
+        <Stack.Screen name="SertifikasiPelapor" component={CertificationScreen} />
+        <Stack.Screen name="TautkanTrainTracker" component={TrainTrackerLinkScreen} />
+        <Stack.Screen name="DetailJadwalLari" component={RunScheduleScreen} />
+        <Stack.Screen name="PaketPlus" component={PlansScreen} />
+        <Stack.Screen name="PembayaranQris" component={PaymentScreen} />
+        <Stack.Screen name="AntreanModerasi" component={ModerationQueueScreen} />
+        <Stack.Screen name="ModerasiKejadian" component={IncidentModerationScreen} />
+        <Stack.Screen name="KelolaApiKey" component={ApiKeysScreen} />
+        <Stack.Screen name="GantiPassword" component={ChangePasswordScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

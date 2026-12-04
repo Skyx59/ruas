@@ -1,123 +1,118 @@
-# Kontrak REST API
+# Kontrak REST API RUAS v1.0.0
 
-API v0.3.0 ini bersifat **provisional**. STB belum up menurut pengguna pada 24 November 2026; endpoint yang dideskripsikan tersedia pada implementasi lokal, bukan klaim layanan publik sedang aktif. Base URL lokal melalui Nginx adalah `http://127.0.0.1`. Target STB setelah upgrade adalah `https://antislop.stei.fun`. Swagger UI tersedia pada `/api/docs` dan skema pada `/api/openapi.json`.
+Core RUAS berjalan di STB di belakang Nginx dan Cloudflare Tunnel. Base URL publik `https://antislop.stei.fun/api`, lokal `http://127.0.0.1/api`. Swagger UI ada di `/api/docs` dan skema OpenAPI di `/api/openapi.json`; skema itu sumber kebenaran untuk nama field. Layanan integrasi sertifikasi berjalan terpisah di `https://antislop-int.stei.fun/api` ([README integrasi](../../integration/README.md)).
 
-| Method dan path | Anonim | USER | ADMIN | Respons sukses |
-| --- | --- | --- | --- | --- |
-| GET `/api/health` | Ya | Ya | Ya | `200` dan `{"status":"ok"}` |
-| POST `/api/auth/token` | Ya | Ya | Ya | `200` dan access token jika kredensial valid |
-| GET `/api/auth/me` | `401` | Ya | Ya | `200` dan identitas akun aktif |
-| GET `/api/auth/me/profile` | `401` | Ya | Ya | `200` dan identitas/statistik milik sendiri |
-| GET `/api/road-reports/mine` | `401` | Ya | Ya | `200` dan riwayat milik sendiri |
-| GET `/api/road-reports` | Ya | Ya | Ya | `200` dengan `items`, `limit`, dan `offset` |
-| GET `/api/road-reports/{report_id}` | Ya | Ya | Ya | `200` dengan detail laporan |
-| POST `/api/road-reports` | `401` | Ya | Ya | `201` dan header `Location` |
-| PATCH `/api/road-reports/{report_id}/verification` | `401` | `403` | Ya | `200` dan laporan dengan status terbaru |
+## Perubahan dari Tugas 2
 
-Akses baca laporan secara publik dipertahankan sebagai kontrak sementara untuk data demo. Kelompok perlu menyetujui aturan moderasi, perubahan status, retensi, dan publikasi data sebelum mengumpulkan laporan masyarakat.
+- `PATCH /api/road-reports/{id}/verification` **dihapus**. Status tidak lagi ditetapkan ADMIN per laporan. Laporan digabung menjadi **kejadian**, dan statusnya dihitung server dari bobot laporan dan **konfirmasi warga** (`POST /api/incidents/{id}/confirmations`). ADMIN hanya **moderator**: memutus kejadian `disputed` (`PATCH /api/incidents/{id}/resolution`), menghapus laporan spam (`PATCH /api/road-reports/{id}/moderation`), memblokir akun, dan mengelola API key. ADMIN tidak bisa memberi status `verified`.
+- Login memakai email, dengan refresh token bergilir. Registrasi publik tersedia.
+- Modul baru: kredibilitas pelapor, data lingkungan, rekomendasi rute, langganan, dan Risk API untuk mitra.
+- Kolom `verification_status` lama dibiarkan di database dan tidak dipakai lagi.
 
-## Login dan penggunaan Bearer token
+## Konvensi
 
-Kirim form `application/x-www-form-urlencoded` dengan `username`, `password`, dan `grant_type=password`. Respons memuat `access_token`, `token_type` bernilai `bearer`, dan `expires_in` bernilai `1800`. Kirim token dalam header `Authorization: Bearer <access_token>`. Endpoint `/api/auth/me` mengembalikan `id`, `username`, `role`, `is_active`, dan `created_at`.
+- **Error** selalu `{"error": {"code", "message", "issues"}}`. `issues` berisi lokasi dan pesan field untuk `422`. `401` memakai header `WWW-Authenticate`, dan `429` memakai `Retry-After` (detik).
+- **Kontrak mitra belum pasti** → `503` dengan `code` `CONTRACT_UNAVAILABLE`, tanpa data tiruan. Contohnya: ORS key kosong, panduan sertifikasi belum diisi, secret pembayaran kosong.
+- **Waktu** dalam ISO 8601 dengan zona. Koordinat dalam derajat desimal (`latitude`, `longitude`). Geometri rute berupa `[longitude, latitude]`.
+- **Status kejadian dan risiko dievaluasi saat dibaca.** Tidak ada scheduler.
 
-Contoh login berikut membaca password secara interaktif. Gunakan HTTPS bila memakai domain publik.
+## Autentikasi
 
-```sh
-BASE=http://127.0.0.1
-TOKEN=$(
-  python3 -c 'from getpass import getpass; from urllib.parse import urlencode; print(urlencode(dict(grant_type="password", username="demo.user", password=getpass("Password: "))), end="")' |
-    curl -fsS "$BASE/api/auth/token" -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- |
-    python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])'
-)
-printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -fsS -H @- "$BASE/api/auth/me"
-```
+| Cara | Dipakai untuk |
+| --- | --- |
+| `Authorization: Bearer <access_token>` | Pengguna aplikasi. JWT HS256, 30 menit |
+| `X-API-Key: <key>` | Mitra (`risk:read`) dan layanan integrasi (`certifications:write`) |
 
-JWT tidak berisi role. API membaca role dan status akun langsung dari database. Login dengan password salah, username tidak dikenal, atau akun nonaktif mengembalikan `401` dengan pesan yang sama. Saat limit login tercapai, tunggu sesuai header `Retry-After` pada respons `429`.
+| Method dan path | Akses | Keterangan |
+| --- | --- | --- |
+| POST `/auth/register` | Publik | `{email, password (12–128), display_name (1–50)}` → `201` akun. Email duplikat `409`. 20 per jam per IP |
+| POST `/auth/token` | Publik | Form OAuth2, `username` berisi email → `access_token` (30 menit) dan `refresh_token` (30 hari sejak login). Salah: `401`. Batas 20 per menit per IP dan 10 per menit per akun |
+| POST `/auth/refresh` | Publik | `{refresh_token}` → pasangan baru. Token bergilir; memakai ulang token lama mencabut semua sesi akun (`401`). Klien wajib menjalankan satu refresh dalam satu waktu |
+| POST `/auth/logout` | Publik | `{refresh_token}` → selalu `204` |
+| GET, PATCH `/auth/me` | Login | Akun sendiri; PATCH `{display_name}` |
+| POST `/auth/me/password` | Login | `{current_password, new_password}` → `204`, semua refresh token dicabut. Password lama salah `403`. Berbagi batas login per akun |
+| GET `/auth/me/profile` | Login | Akun, statistik kontribusi, tingkat dan sertifikasi, paket |
 
-## Laporan kondisi jalan
+`display_name` hanya terlihat pemilik akun dan ADMIN. Reset password lewat email tidak ada: ADMIN mereset lewat CLI server ([identity](../../backend/core-service/src/modules/identity/README.md)).
 
-`latitude` dan `longitude` wajib berupa angka JSON dalam derajat desimal, masing-masing di rentang −90 sampai 90 dan −180 sampai 180. `description` berisi 1–500 karakter setelah trimming. Field tambahan di luar kontrak ditolak, termasuk `owner_id`, `role`, dan `verification_status` pada pembuatan laporan. Daftar memuat laporan terbaru lebih dahulu dengan `limit` 1–100 (default 20) dan `offset` 0–2.147.483.647 (default 0).
+## Road Condition
 
-```sh
-printf 'Authorization: Bearer %s\n' "$TOKEN" |
-  curl -i -H @- "$BASE/api/road-reports" -H 'Content-Type: application/json' \
-    --data '{"latitude":-6.89,"longitude":107.61,"description":"Genangan di tepi jalan"}'
-unset TOKEN
-```
+| Method dan path | Akses | Keterangan |
+| --- | --- | --- |
+| POST `/road-reports` | USER/ADMIN | `{latitude, longitude, description (1–500), incident_type, severity, location_label?}` → `201`, respons memuat `incident_id` dan `incident_status`. Batas per jam: Baru 3, Tersertifikasi 6, Terpercaya 10 (`429`) |
+| GET `/road-reports` | Publik | `type`, `since`, `lat`, `lon`, `radius` (≤ 20.000 m), `limit`, `offset`. Tanpa identitas pelapor |
+| GET `/road-reports/{id}` | Publik | Detail laporan |
+| GET `/road-reports/mine` | Login | Riwayat milik sendiri |
+| PATCH `/road-reports/{id}/moderation` | ADMIN | `{status: "spam", reason}` → `204`, dicatat di `moderation_logs` |
+| GET `/incidents` | Publik (token opsional) | `lat`, `lon`, `radius`, `type`, `status` (dapat diulang; bawaan status aktif). Dengan token terisi `can_confirm` dan `my_confirmation` |
+| GET `/incidents/{id}` | Publik (token opsional) | Seperti di atas ditambah `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`). Untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`) |
+| POST `/incidents/{id}/confirmations` | USER/ADMIN | `{state: "ongoing" \| "cleared"}`; satu per akun dan bisa diubah. Pelapor kejadian `403`, kejadian tidak aktif `409`, 30 per jam |
+| PATCH `/incidents/{id}/resolution` | ADMIN | Hanya untuk `disputed`: `{decision: "confirmed" \| "resolved", reason}`. ADMIN yang ikut melapor atau mengonfirmasi `403` |
 
-Contoh respons `201` memiliki header `Location: /api/road-reports/3f07a63b-9381-4863-bc91-9f8875717301`.
+Kejadian memuat `status` (`unconfirmed`, `confirmed`, `verified`, `disputed`, `resolved`, `expired`), `report_count`, `ongoing_weight` dan `cleared_weight` beserta jumlah akunnya, `last_activity_at`, dan `expires_at`. Aturan lengkapnya ada di [ATURAN DOMAIN](../ddd/reporting-and-routing.md).
 
-```json
-{
-  "latitude": -6.89,
-  "longitude": 107.61,
-  "description": "Genangan di tepi jalan",
-  "id": "3f07a63b-9381-4863-bc91-9f8875717301",
-  "created_at": "2026-11-23T09:30:00.123456Z",
-  "verification_status": "pending"
-}
-```
+## Contributor Credibility
 
-ADMIN yang bukan pelapor dapat mengirim `{"verification_status":"verified"}` atau `{"verification_status":"rejected"}` ke endpoint PATCH. Laporan lama dan laporan baru berawal dari `pending`. Status terlihat pada respons detail maupun daftar, termasuk ketika dibaca tanpa login. Perubahan antarstatus final saat ini diizinkan sesuai kontrak sementara.
+| Method dan path | Akses | Keterangan |
+| --- | --- | --- |
+| GET `/credibility/me` | Login | `tier`, `weight`, `certification`, `track_record`, `report_quota`, dan `progress` (`certified`, `supported_reports`, `supported_required`, `refuted_ratio`, `refuted_max`, `next_level`) |
+| GET `/credibility/guide` | Publik | `{version, pdf_url}` panduan pelapor; `503` bila belum dikonfigurasi |
+| POST `/credibility/certifications` | X-API-Key `certifications:write` | Hasil sesi LumiSeal dari layanan integrasi; idempoten per `session_id` |
+
+## Environmental Data
+
+| Method dan path | Akses | Keterangan |
+| --- | --- | --- |
+| GET `/environment/weather` | Publik | `lat`, `lon`, `at?` → suhu, curah hujan, peluang hujan, kode cuaca WMO, angin, `fetched_at`, dan `stale`. Sumber Open-Meteo dengan cache SQLite; bila sumber gagal, cache terakhir dipakai beserta waktunya |
+
+`GET /environment/floods` (P2) belum dibuat. Laporan banjir PetaBencana sudah dipakai secara internal untuk status `verified` (flood) dan penilaian risiko rute.
+
+## Route Recommendation
+
+| Method dan path | Akses | Keterangan |
+| --- | --- | --- |
+| GET `/places/search` | Login | `q`, `lat?`, `lon?` → tempat dari geocoding ORS |
+| POST `/routes/evaluate` | Publik (token opsional) | `{origin, destination, mode: driving \| foot, preference: fastest \| balanced \| safest, depart_at?, round_trip?}` → rute dengan `eta_seconds`, `distance_meters`, `arrival_at`, `risk_score`, `risk_level`, `hazards`, `reasons`, `geometry`, dan `data_updated_at`. Plus mendapat `departure_suggestions` |
+| GET `/road-risks` | Login atau X-API-Key `risk:read` | Risiko area `lat`, `lon`, `radius`, `at`. Ini **Risk API** untuk mitra |
+| GET, POST `/saved-routes`; DELETE `/saved-routes/{id}` | Login | Batas per paket: Gratis 1, Plus 10 (`403`) |
+| GET `/alerts` | Login, Plus | Risiko tiap rute tersimpan, dihitung saat diminta |
+| POST `/running/assess` | Login | `{latitude, longitude, start_at, average_distance_meters, pace_minutes_per_km}` → risiko area, jam lain yang lebih rendah risikonya, dan rute melingkar (Plus) |
+
+ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS_API_KEY` kosong, endpoint rute dan tempat menjawab `503 CONTRACT_UNAVAILABLE`.
+
+## Subscription and Billing
+
+| Method dan path | Akses | Keterangan |
+| --- | --- | --- |
+| GET `/plans` | Publik | Gratis dan Plus (Rp15.000, 30 hari) |
+| POST `/subscriptions/checkout` | Login | QRIS tiruan → `transaction_id`, `qr_payload`, `expires_at` (15 menit). Charge yang belum kedaluwarsa dipakai ulang (`200`) |
+| GET `/subscriptions/me` | Login | Paket, `active_until`, dan transaksi terakhir |
+| POST `/payments/webhook` | Tanda tangan HMAC | Header `X-Signature` berisi HMAC-SHA256 atas body mentah dengan `PAYMENT_WEBHOOK_SECRET`. Idempoten |
+| GET `/developer/usage` | X-API-Key | Pemakaian dan kuota key hari ini; tidak menghitung kuota |
+
+## ADMIN
+
+| Method dan path | Keterangan |
+| --- | --- |
+| PATCH `/admin/users/{id}/status` | `{status: "active" \| "blocked", reason}`. Blokir mencabut semua refresh token. Tidak bisa untuk akun sendiri (`409`) |
+| GET, POST `/admin/api-keys`; DELETE `/admin/api-keys/{id}` | Jenis `mitra` (1.000 per hari), `bisnis` (50.000 per hari), `integrasi` (10.000 per hari). Key tampil sekali saat dibuat. Kuota direset tengah malam WIB |
+
+Setiap aksi ADMIN wajib membawa `reason` (5–500 karakter) dan dicatat di `moderation_logs`.
 
 ## Demonstrasi lewat Swagger UI
 
-1. Buka `/api/docs`. Jalankan `GET /api/auth/me` tanpa login dan periksa `401`.
-2. Klik **Authorize** dan isi username serta password akun USER pada skema **RuasOAuth2**. Biarkan client ID dan secret kosong, lalu klik **Authorize** dan **Close**.
-3. Jalankan `GET /api/auth/me` dan periksa `200` dengan role USER. Buat laporan demo dan salin UUID hasil `201`. Kirim PATCH verifikasi untuk UUID yang sama dan periksa `403`.
-4. Buka **Authorize**, klik **Logout**, lalu login sebagai ADMIN. Ulangi PATCH dengan UUID laporan demo dan periksa `200`. GET detail turut menampilkan status terbaru.
+1. Buka `/api/docs`, jalankan `POST /auth/register`, lalu **Authorize** dengan email dan password akun itu.
+2. Buat laporan dengan `POST /road-reports`, lalu buka `GET /incidents/{incident_id}`: status `unconfirmed`, `report_count` 1.
+3. Login dengan akun kedua, kirim `POST /incidents/{id}/confirmations` `{"state": "ongoing"}`, lalu lihat bobot dan status berubah. Akun pelapor yang mencoba konfirmasi mendapat `403`.
+4. Sebagai ADMIN (dibuat lewat CLI), buka kejadian yang sama untuk melihat `reporter`, atau putuskan kejadian `disputed` dengan alasan.
 
-## Kesalahan API
+## Layanan integrasi (di luar STB)
 
-Core service mengembalikan `error.code` dan `error.message`. Kesalahan validasi menambahkan `error.issues` berisi lokasi dan pesan field. Token yang absen, rusak atau kedaluwarsa menghasilkan `401` dan `WWW-Authenticate: Bearer`. Role aktif tanpa izin menghasilkan `403`. UUID valid yang belum tercatat menghasilkan `404` pada endpoint yang diizinkan. Kegagalan baca health menghasilkan `503`; kegagalan internal tak terduga menghasilkan `500` dengan pesan generik. Respons yang dibuat langsung oleh Nginx atau Cloudflare mengikuti format masing-masing.
-
-## Kontrak final dan integrasi
-
-Kontrak RUAS, StepSafe, dan Health ditetapkan bersama pemilik masing-masing API. Cakup base URL, versi, skema, koordinat, autentikasi, otorisasi, pagination, error, rate limit, timeout, dan kompatibilitas. Integrasi Walkability Index, tujuan fasilitas kesehatan, rekomendasi, dan data lingkungan menunggu kontrak yang sesuai.
-
-## Status adapter mobile
-
-Client mobile menyediakan transport HTTP umum yang mengembalikan `Response`. `ApiService.js` dan `serviceAdapters.js` memisahkan operasi UI dari detail kontrak HTTP. Adapter RUAS sudah memetakan login, profil, riwayat privat, buat/baca laporan, dan verifikasi ke endpoint yang didokumentasikan di atas. Dokumentasi StepSafe sudah diberikan tetapi belum dapat dibaca saat pemeriksaan; Health ditunda sesuai instruksi pengguna. Tidak ada endpoint mitra yang ditebak. Operasi tanpa adapter ditolak sebelum jaringan. Data contoh berlabel untuk preview UI berada terpisah dan tidak menjadi respons API atau fallback otomatis. Lihat [README mobile](../../mobile/README.md) untuk antarmuka internal tampilan dan [handoff](../integration/mobile-handoff.md) untuk kebutuhan pemilik layanan.
-
-## Metadata laporan dan kepemilikan v0.3.0
-
-Field tambahan yang diterima pada POST dan dikembalikan pada respons:
-
-| Field | Nilai | Aturan |
+| Method dan path | Akses | Keterangan |
 | --- | --- | --- |
-| `incident_type` | `flood`, `traffic`, `obstacle`, atau `null` | Jenis kejadian; opsional demi kompatibilitas klien lama |
-| `severity` | `low`, `medium`, `high`, atau `null` | Keparahan klaim pelapor; bukan hasil evaluasi risiko otomatis |
-| `location_label` | String 1–200 karakter setelah trimming, atau `null` | Nama/label titik, bukan bukti hasil geocoding yang terverifikasi |
+| GET `/api/health` | Publik | `{"status": "ok"}` |
+| POST `/api/certifications/sessions` | Token RUAS | Membuat sesi LumiSeal dengan panduan versi berlaku. `503 CONTRACT_UNAVAILABLE` selama kontrak LumiSeal belum pasti |
+| GET `/api/certifications/sessions/{id}` | Token RUAS, pemilik | Status sesi; hasil yang selesai diteruskan ke core |
+| POST `/api/webhooks/lumiseal` | Tanda tangan LumiSeal | Meneruskan hasil ke `POST /credibility/certifications` |
 
-```json
-{
-  "latitude": -6.89,
-  "longitude": 107.61,
-  "description": "Genangan pada sebagian badan jalan",
-  "incident_type": "flood",
-  "severity": "medium",
-  "location_label": "Titik yang dipilih"
-}
-```
-
-Pemilik ditetapkan server dari token aktif dan disimpan di database. `owner_id` tidak diterima dari client maupun dibuka pada response publik. Endpoint `/api/road-reports/mine` memakai `limit` dan `offset` yang sama dengan daftar publik, tetapi selalu memfilter berdasarkan akun login. Mengirim ID akun lain pada query tidak mengalihkan kepemilikan hasil.
-
-`GET /api/auth/me/profile` memuat `account` dengan skema identitas `/api/auth/me`, serta `statistics`:
-
-```json
-{
-  "reports": 2,
-  "verified": 1,
-  "confirmations": null
-}
-```
-
-Angka `reports` dan `verified` dihitung dari database untuk akun tersebut. `verified` berarti laporan milik akun yang saat ini berstatus verified, bukan total historis semua tindakan moderasi. `confirmations` masih `null` karena fitur konfirmasi warga belum diimplementasikan; jangan mengartikannya sebagai nol.
-
-Semua laporan baru berstatus `pending`. ADMIN memperoleh `403` jika mencoba memverifikasi atau menolak laporan miliknya sendiri. Laporan lama yang pemiliknya tidak tercatat tidak diasosiasikan ke akun secara otomatis. Pemeriksaan keaslian kejadian, TTL, deduplikasi, serta rate limit pembuatan laporan masih merupakan usulan pada [evaluasi domain](../ddd/reporting-and-routing.md).
-
-## Migrasi dan batas implementasi
-
-Startup menambah kolom nullable serta indeks kepemilikan secara aditif. ID, koordinat, deskripsi, waktu, dan status data lama dipertahankan. Metadata kosong tidak diisi dengan tebakan. Backup tetap wajib sebelum operator menerapkan upgrade pada data penting. Tidak ada migrasi/deployment pada STB yang dijalankan dalam revisi ini.
-
-Endpoint registrasi, rekomendasi rute, cuaca, upload foto, revokasi/refresh token, serta konfirmasi warga belum tersedia. Lihat [status StepSafe](../integration/stepsafe.md); domain dokumentasi yang diketahui tidak berarti kontrak HTTP sudah terbaca.
+Status kontrak mitra: [LumiSeal](../integration/lumiseal.md) dan [TrainTracker](../integration/traintracker.md).

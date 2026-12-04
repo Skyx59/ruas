@@ -1,75 +1,95 @@
 # RUAS mobile
 
-React Native Expo SDK 58 berbasis JavaScript. UI dan aset tetap mengacu pada [Figma RUAS v3](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=17-211). Revisi 24 November 2026 memperbaiki kontrak/data, bukan merancang ulang antarmuka.
+Aplikasi React Native Expo SDK 58 (JavaScript) untuk RUAS v1.0.0. Tampilan mengikuti halaman Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177).
+
+Mobile hanya menampilkan data dari server. ETA, jarak, risiko, status kejadian, tingkat pelapor, dan paket selalu dihitung oleh RUAS. Satu-satunya hitungan di ponsel adalah jarak rata-rata dan pace dari sesi lari TrainTracker, yang dikirim ke RUAS sebagai input penilaian jadwal lari. Tidak ada mode demo dan tidak ada data pengganti saat layanan gagal.
 
 ## Menjalankan
 
-Gunakan Node.js sesuai `engines` pada `package.json`, npm, dan Expo Go yang kompatibel dengan SDK 58.
+Gunakan Node.js sesuai `engines` di `package.json`, npm, dan Expo Go untuk SDK 58.
 
-```powershell
+```bash
 cd mobile
 npm ci
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+cp .env.example .env   # lewati bila .env sudah ada
 npx expo start --clear
 ```
 
-File lokal berada di `mobile/.env`. Jangan menimpa environment yang sudah ada. Untuk perangkat fisik, base URL RUAS harus dapat diakses dari ponsel; `localhost` pada ponsel menunjuk ponsel itu sendiri.
+| Variabel | Keterangan |
+| --- | --- |
+| `EXPO_PUBLIC_RUAS_API_BASE_URL` | Core RUAS, dengan prefix `/api` (contoh `https://antislop.stei.fun/api`) |
+| `EXPO_PUBLIC_INTEGRATION_API_BASE_URL` | Layanan integrasi sertifikasi (contoh `https://antislop-int.stei.fun/api`) |
+| `EXPO_PUBLIC_TRAINTRACKER_API_BASE_URL` | TrainTracker (`https://oktoirghi.stei.fun/api`) |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | Key Maps SDK for Android. Dibaca `app.config.js` saat build Android, tidak ikut bundle JavaScript. Isi di `.env` lokal atau secret EAS, jangan commit |
 
-```text
-EXPO_PUBLIC_RUAS_API_BASE_URL=
-EXPO_PUBLIC_STEPSAFE_API_BASE_URL=https://stepsafe.stei.fun
-EXPO_PUBLIC_HEALTH_API_BASE_URL=
-EXPO_PUBLIC_ENABLE_DEMO=false
+Nilai `EXPO_PUBLIC_*` ikut terbaca di bundle aplikasi, jadi jangan isi dengan secret. Untuk ponsel fisik, base URL harus bisa dijangkau dari ponsel (`localhost` di ponsel menunjuk ponsel itu sendiri).
+
+## Navigasi
+
+Tab: Home, Peta, Lapor, Rute Saya, Profil.
+
+| Layar | Isi | Endpoint |
+| --- | --- | --- |
+| Home | Cuaca saat ini dan 4 jam berikutnya, rute aktif, kejadian dalam 3 km | `GET /environment/weather`, `GET /incidents` |
+| Peta | Kejadian aktif dengan penanda per jenis, filter jenis, badge status, masa berlaku, atribusi openrouteservice dan OpenStreetMap | `GET /incidents` |
+| Pilih lokasi (modal) | Cari tempat, ketuk peta, atau GPS | `GET /places/search` (perlu masuk) |
+| Lapor | Lokasi, jenis, keparahan, deskripsi, banner sertifikasi, sisa kuota per jam | `POST /road-reports`, `GET /credibility/me` |
+| Rekomendasi Rute | Mode, preferensi, jam berangkat, ETA dan risiko terpisah, alasan, waktu pembaruan data, saran jam berangkat (Plus), simpan rute | `POST /routes/evaluate`, `POST /saved-routes` |
+| Detail Kejadian | Jumlah laporan, status, masa berlaku, bobot kedua sisi, laporan warga tanpa identitas pelapor, konfirmasi "Masih terjadi" atau "Sudah selesai" (nonaktif untuk pelapor kejadian itu) | `GET /incidents/{id}`, `POST /incidents/{id}/confirmations` |
+| Rute Saya | Rute tersimpan, peringatan (Plus), Lari Aman | `GET/DELETE /saved-routes`, `GET /alerts`, TrainTracker |
+| Profil | Nama akun (bisa diubah), tingkat pelapor, progres menuju Terpercaya, paket, riwayat laporan, Ganti Password, menu Moderator untuk ADMIN | `GET /auth/me/profile`, `PATCH /auth/me`, `GET /credibility/me`, `GET /road-reports/mine` |
+| Ganti Password | Password saat ini dan password baru; setelah berhasil semua sesi diakhiri dan pengguna masuk lagi | `POST /auth/me/password` |
+| Login, Registrasi | Email dan password; registrasi juga nama lengkap (1–50 karakter, hanya terlihat oleh pemilik dan admin) dan password 12–128 karakter | `POST /auth/token`, `POST /auth/register` |
+| Sertifikasi Pelapor | Tingkat saat ini, progres menuju Terpercaya (ambang dari server), panduan, percobaan terakhir, mulai sesi LumiSeal | `GET /credibility/me`, `GET /credibility/guide`, layanan integrasi |
+| Tautkan TrainTracker | Masuk ke akun TrainTracker langsung dari ponsel | TrainTracker `/auth/*` |
+| Detail Jadwal Lari | Titik mulai, jam, jarak rata-rata, pace, risiko per jam, rute melingkar (Plus), keterangan bahwa jadwal diubah di aplikasi TrainTracker | `POST /running/assess` |
+| Paket Plus, Pembayaran QRIS | Paket, checkout QRIS tiruan, hitung mundur, cek status | `GET /plans`, `POST /subscriptions/checkout`, `GET /subscriptions/me` |
+| Antrean Moderasi, Tinjau Kejadian | Kejadian diperdebatkan, laporan beserta pelapornya (nama akun, tingkat, rasio terbantah), hapus laporan spam, blokir akun pelapor, dan keputusan ADMIN; semua aksi wajib beralasan | `GET /incidents?status=disputed`, `GET /incidents/{id}`, `PATCH /incidents/{id}/resolution`, `PATCH /road-reports/{id}/moderation`, `PATCH /admin/users/{id}/status` |
+| Kelola API Key | Daftar, buat (key tampil sekali), cabut dengan alasan | `GET/POST/DELETE /admin/api-keys` |
+
+Setiap layar data punya keadaan memuat, gagal dengan tombol Coba lagi dan kode error, kosong, serta banner kuning bila layanan mitra (LumiSeal lewat layanan integrasi, TrainTracker, penyedia pembayaran) tidak tersedia.
+
+## Layanan
+
+| File | Isi |
+| --- | --- |
+| `src/services/createApiClient.js` | Client HTTP per layanan: path relatif terhadap base URL, timeout 15 detik, error berbahasa Indonesia dengan kode, `issues`, dan `Retry-After` |
+| `src/services/authSession.js` | Sesi token: refresh token di expo-secure-store, token akses di memori, refresh satu proses dalam satu waktu, ulang request sekali setelah 401 |
+| `src/services/ruasAdapter.js` | API RUAS v1.0.0 dan pemetaan respons ke istilah Indonesia |
+| `src/services/integrationClient.js` | Layanan integrasi sertifikasi; selama kontrak LumiSeal belum ada, layar menampilkan banner `CONTRACT_UNAVAILABLE` |
+| `src/services/trainTrackerClient.js` | TrainTracker: tautkan, putuskan, jadwal dengan cache terakhir |
+| `src/services/trainTrackerAdapter.js` | Pemetaan respons TrainTracker; field yang belum dipastikan ditandai `PERLU DICEK` |
+
+### Sesi RUAS
+
+- Login menyimpan refresh token (30 hari) di SecureStore. Token akses (30 menit) hanya di memori.
+- Respons 401 memicu satu refresh. Request lain yang ikut gagal menunggu refresh yang sama, lalu diulang sekali. Refresh paralel dihindari karena pemakaian ulang refresh token lama mencabut semua sesi akun.
+- Refresh yang ditolak menghapus sesi dan menampilkan "Sesi RUAS berakhir" di layar Login. Gangguan jaringan tidak menghapus sesi.
+- Logout memanggil `POST /auth/logout` lalu menghapus token dari perangkat, walau server tidak terjangkau.
+
+### TrainTracker
+
+Dipanggil langsung dari ponsel dengan token milik pengguna. Password hanya dikirim ke TrainTracker, dan tokennya disimpan di SecureStore serta tidak pernah dikirim ke RUAS. Yang dikirim ke RUAS hanya titik mulai, jam, jarak rata-rata, dan pace.
+
+Sudah dipastikan (4 Desember 2026, dari pesan validasi API): `POST /auth/login` dengan `{email, password}`, `POST /auth/refresh` dan `POST /auth/logout` dengan `{refreshToken}`, `GET /auth/me`, `GET /programs`, `GET /sessions` (perlu token), dan format error `{error: {code, message, details}}`. Dari rancangan: token akses 15 menit, refresh token bergilir, login 10 kali per 15 menit.
+
+Perlu dicek: bentuk respons login, program, dan sesi belum didokumentasikan. Pemetaan kandidat field ada di `trainTrackerAdapter.js`. Field yang tidak cocok tidak ditebak. Bila jarak atau pace tidak terbaca dari riwayat, pengguna mengisinya sendiri di Detail Jadwal Lari. Bila TrainTracker tidak bisa dihubungi, Rute Saya menampilkan jadwal dari cache terakhir beserta waktunya.
+
+Program Lari luar ruangan dinilai risikonya. Program gym, home, atau lari dalam ruangan diberi keterangan latihan dalam ruangan.
+
+## Batasan v1.0.0
+
+- Unggah foto laporan belum tersedia karena endpoint foto di server (P2) ditunda. Kartu foto di layar Lapor menjelaskan hal ini.
+- Daftar akun berisiko di Antrean Moderasi menyusul bersama `GET /admin/moderation-queue` (P2).
+- Reset password lewat email tidak ada. Pengguna yang lupa password menghubungi admin, yang meresetnya lewat CLI server setelah memverifikasi identitas. Layar Ganti Password menjelaskan hal ini.
+- RUAS tidak mengubah jadwal TrainTracker. Saran jam ditampilkan sebagai teks, dan pengguna mengubah jadwal di aplikasi TrainTracker.
+- Peta interaktif tersedia di Android dan iOS. Pratinjau web menampilkan daftar kejadian.
+- Rute aktif hanya disimpan di memori selama aplikasi terbuka.
+
+## Tes
+
+```bash
+npm test
 ```
 
-RUAS memakai origin tanpa akhiran `/api`; adapter menambahkan path `/api/...`. Origin StepSafe berasal dari URL dokumentasi yang diberikan pengguna, bukan bukti bahwa suatu endpoint sudah terhubung. Semua `EXPO_PUBLIC_*` dapat dibaca dalam bundle; jangan menyimpan API key privat, password, atau token server di sana.
-
-STB belum up menurut pengguna. Backend lokal dapat dipakai untuk pengembangan; konfigurasi dan provisioning akun dijelaskan di [README core service](../backend/core-service/README.md). Tidak ada username/password demo bawaan. Akun uji harus dibuat operator melalui CLI dan diberikan kepada penilai melalui kanal yang sesuai; aplikasi tidak memalsukan login.
-
-## Navigasi dan fitur
-
-Bottom Tab berisi Home, Peta, Lapor, Faskes, Profil. Root Stack berisi MainTabs, RekomendasiRute, DetailLaporan, Login, Registrasi, serta modal PilihLokasi yang memakai MapScreen yang sama. Konfirmasi modal menyimpan koordinat internal dan kembali ke layar asal; batal/back tidak mengganti pilihan. State asal/tujuan, rute, dan sesi dikelola oleh AppContext.
-
-| Bagian | Status aktual |
-| --- | --- |
-| Home/Peta | Laporan nyata RUAS; cuaca dan rute nyata masih blocked |
-| Pemilihan lokasi | GPS, satu ketukan peta, marker, konfirmasi; koordinat tidak perlu diketik |
-| Reverse geocoding | Memakai kemampuan perangkat jika tersedia; fallback `Titik yang dipilih` |
-| Lapor | Lokasi, jenis, keparahan, deskripsi melalui API; foto hanya preview, upload blocked |
-| Detail laporan | Status dan metadata API; verifikasi/penolakan oleh ADMIN selain pelapor |
-| Profil | Identitas, riwayat privat, jumlah laporan dan jumlah terverifikasi dari server |
-| Login | Username dan password ke OAuth2 Bearer JWT RUAS |
-| Logout | Menghapus sesi dalam memori; backend belum menyediakan revokasi/refresh token |
-| Registrasi | Form/validasi tersedia; endpoint belum tersedia, tidak membuat akun palsu |
-| Rekomendasi | Pilihan moda dan presentasi alternatif tersedia; endpoint RUAS belum tersedia |
-| StepSafe | Interface tersedia; kontrak belum terbaca karena dokumentasi saat diperiksa membalas 530/1033 |
-| Health/Faskes | Ditunda atas instruksi pengguna; UI yang ada dipertahankan |
-
-Pencarian pada Peta memfilter laporan yang sudah dimuat; itu bukan geocoding alamat. Tidak ada hasil pencarian lokasi atau durasi perjalanan rekaan. Peta interaktif/tap tersedia pada Android/iOS; preview web menjelaskan keterbatasannya. GPS, galeri, keyboard, dan peta native tetap perlu diuji langsung di Expo Go pada perangkat.
-
-## Kontrak API mobile
-
-`ApiService.js` memakai client terpisah untuk RUAS, StepSafe, Health. Adapter RUAS memakai kontrak [backend v0.3.0](../docs/api/README.md):
-
-- `POST /api/auth/token` dan `GET /api/auth/me` untuk login/identitas.
-- `GET /api/auth/me/profile` untuk statistik kontribusi.
-- `GET /api/road-reports` dan `GET /api/road-reports/{id}` untuk baca publik.
-- `GET /api/road-reports/mine` untuk riwayat privat yang telah dibatasi server berdasarkan akun login.
-- `POST /api/road-reports` untuk laporan, dengan pemetaan enum kejadian/keparahan.
-- `PATCH /api/road-reports/{id}/verification` untuk ADMIN, dengan larangan verifikasi laporan sendiri.
-
-Kategori API `flood/traffic/obstacle` dipetakan ke `Banjir/Kemacetan/Hambatan`; keparahan `low/medium/high` dipetakan ke `Ringan/Sedang/Berat`. Laporan lama yang tidak memiliki metadata tetap tidak diklasifikasikan; aplikasi tidak menebaknya dari deskripsi. `ownerId` hanya ditempel pada hasil endpoint privat milik akun saat ini atau hasil pembuatan laporan oleh akun tersebut; tidak ditebak dari daftar publik.
-
-Daftar dibaca per halaman 100 item, dengan batas pemuatan 10.000 item per operasi. Riwayat lebih besar memerlukan desain pagination tersendiri yang belum mengubah UI saat ini. Kontribusi `confirmations` tetap `null`/ditampilkan `—`, sebab API konfirmasi warga belum ada. Sesi hanya berada dalam memori.
-
-Transport memiliki timeout 15 detik dan pesan dasar untuk layanan tidak tersedia. Ini belum merupakan penyelesaian lengkap PWAM butir 4. StepSafe dan Health tetap tanpa endpoint adapter sampai kontrak aktual dapat diverifikasi; lihat [status StepSafe](../docs/integration/stepsafe.md). Token RUAS tidak diteruskan ke mitra.
-
-## Preview demo
-
-Home → Lihat demo menggunakan `src/preview/demoData.js` yang terpisah dari adapter. Semua contoh diberi label; kegagalan API tidak otomatis diganti demo. Contoh waktu/jarak/risiko hanya ilustrasi tetap Kampus ITB → RS Hasan Sadikin dengan kendaraan. Tidak ada perhitungan risiko atau Walkability Index di mobile. Demo tidak membuat sesi, mengirim laporan/foto, atau mengubah status laporan nyata.
-
-## Batas dan tindak lanjut
-
-PWAM butir 1–3 masih parsial sampai dua integrasi mitra dan layanan inti rute tersedia. Jest yang ada, pengujian backend, dan pemeriksaan browser tidak menggantikan laporan testing formal. EAS hanya berupa persiapan; belum ada APK/signing/package ID final.
-
-[Masukan evaluasi: pelaporan, ETA, dan peta](../docs/ddd/reporting-and-routing.md) memisahkan implementasi yang sudah ada dari usulan. Pergantian penyedia peta dan perubahan tampilan harus dibahas dahulu; Faskes ditunda. Dua teks bantuan lama pada layar laporan/profil masih perlu persetujuan koreksi copy, tanpa perubahan layout.
+Jest mencakup client HTTP, refresh satu proses, adapter RUAS, validasi dan format, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, SecureStore, dan kamera.

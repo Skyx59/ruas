@@ -32,6 +32,7 @@ GoogleService-Info.plist
 backend/**/secrets/
 backend/**/volumes/
 backend/**/data/
+integration/data/
 *.tar
 *.tar.gz
 *.apk
@@ -49,3 +50,4 @@ Thumbs.db
 __pycache__/
 .pytest_cache/
 .venv/
+18224070_18224100_Domain-Driven-Design.pdf
