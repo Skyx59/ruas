@@ -2,6 +2,8 @@
 
 Core RUAS berjalan di STB di belakang Nginx dan Cloudflare Tunnel. Base URL publik `https://antislop.stei.fun/api`, lokal `http://127.0.0.1/api`. Swagger UI ada di `/api/docs` dan skema OpenAPI di `/api/openapi.json`; skema itu sumber kebenaran untuk nama field. Layanan integrasi sertifikasi berjalan terpisah di `https://antislop-int.stei.fun/api` ([README integrasi](../../integration/README.md)).
 
+Untuk contoh siap pakai berbasis curl, lihat [Panduan Cepat](panduan-cepat.md).
+
 ## Perubahan dari Tugas 2
 
 - `PATCH /api/road-reports/{id}/verification` **dihapus**. Status tidak lagi ditetapkan ADMIN per laporan. Laporan digabung menjadi **kejadian**, dan statusnya dihitung server dari bobot laporan dan **konfirmasi warga** (`POST /api/incidents/{id}/confirmations`). ADMIN hanya **moderator**: memutus kejadian `disputed` (`PATCH /api/incidents/{id}/resolution`), menghapus laporan spam (`PATCH /api/road-reports/{id}/moderation`), memblokir akun, dan mengelola API key. ADMIN tidak bisa memberi status `verified`.
