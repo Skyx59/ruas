@@ -138,6 +138,29 @@ def test_openapi_describes_api_and_validation_response(client):
     assert "/api/openapi.json" in client.get("/api/docs").text
 
 
+def test_swagger_shows_guide_and_prefilled_examples(client):
+    spec = client.get("/api/openapi.json").json()
+    assert "Authorize" in spec["info"]["description"]
+    assert "panduan-cepat.md" in spec["info"]["description"]
+
+    schemas = spec["components"]["schemas"]
+    missing = []
+    for path, operations in spec["paths"].items():
+        for method, operation in operations.items():
+            body = operation.get("requestBody", {}).get("content", {}).get("application/json")
+            if body is None:
+                continue
+            schema = body["schema"]
+            if "$ref" in schema:
+                schema = schemas[schema["$ref"].rsplit("/", 1)[-1]]
+            if not schema.get("examples"):
+                missing.append(f"{method.upper()} {path}")
+    assert missing == []
+
+    weather = spec["paths"]["/api/environment/weather"]["get"]["parameters"]
+    assert all(p["examples"] for p in weather if p["name"] in ("lat", "lon"))
+
+
 def test_environment_settings(monkeypatch, tmp_path, jwt_secret):
     db_path = tmp_path / "reports.sqlite3"
     monkeypatch.setenv("RUAS_DB_PATH", str(db_path))

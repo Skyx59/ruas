@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import UUID4, BaseModel, ConfigDict, Field
 
 from src.modules.moderation.models import Reason
+from src.openapi_docs import SAMPLE_LAT, SAMPLE_LON
 
 IncidentType = Literal["flood", "traffic", "obstacle"]
 Severity = Literal["low", "medium", "high"]
@@ -11,7 +12,18 @@ IncidentStatus = Literal["unconfirmed", "confirmed", "verified", "disputed", "re
 
 
 class ReportCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        json_schema_extra={"examples": [{
+            "latitude": SAMPLE_LAT,
+            "longitude": SAMPLE_LON,
+            "description": "Genangan setinggi mata kaki di lajur kiri",
+            "incident_type": "flood",
+            "severity": "medium",
+            "location_label": "Jl. Asia Afrika",
+        }]},
+    )
 
     latitude: float = Field(strict=True, ge=-90, le=90)
     longitude: float = Field(strict=True, ge=-180, le=180)
@@ -93,20 +105,26 @@ class IncidentPage(BaseModel):
 
 
 class ConfirmationCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"state": "ongoing"}]})
 
     state: Literal["ongoing", "cleared"]
 
 
 class IncidentResolution(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"decision": "resolved", "reason": "Dicek petugas, genangan sudah surut"}]},
+    )
 
     decision: Literal["confirmed", "resolved"]
     reason: Reason
 
 
 class ReportModeration(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"status": "spam", "reason": "Isi dan lokasi laporan tidak sesuai"}]},
+    )
 
     status: Literal["spam"]
     reason: Reason

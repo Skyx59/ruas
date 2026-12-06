@@ -11,6 +11,7 @@ from src.modules.identity.api_keys import Authorization
 from src.modules.identity.constants import SCOPE_RISK_READ
 from src.modules.identity.dependencies import CurrentUser, OptionalUser
 from src.modules.road_conditions.constants import DEFAULT_SEARCH_RADIUS_METERS, MAX_SEARCH_RADIUS_METERS
+from src.openapi_docs import SAMPLE_LAT, SAMPLE_LON, sample
 
 from .models import (
     AlertList,
@@ -49,7 +50,7 @@ def _utc(moment: datetime | None) -> datetime:
 def search_places(
     service: Service,
     user: CurrentUser,
-    q: Annotated[str, Query(min_length=2, max_length=200)],
+    q: Annotated[str, Query(min_length=2, max_length=200, openapi_examples=sample("Gedung Sate"))],
     lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
 ) -> list[Place]:
@@ -81,8 +82,8 @@ def road_risks(
     request: Request,
     service: Service,
     user: OptionalUser,
-    lat: Annotated[float, Query(ge=-90, le=90)],
-    lon: Annotated[float, Query(ge=-180, le=180)],
+    lat: Annotated[float, Query(ge=-90, le=90, openapi_examples=sample(SAMPLE_LAT, "Bandung"))],
+    lon: Annotated[float, Query(ge=-180, le=180, openapi_examples=sample(SAMPLE_LON, "Bandung"))],
     api_key: Annotated[str | None, Depends(risk_api_key)] = None,
     radius: Annotated[float, Query(gt=0, le=MAX_SEARCH_RADIUS_METERS)] = DEFAULT_SEARCH_RADIUS_METERS,
     at: Annotated[datetime | None, Query(description="Default now; UTC when no offset is given")] = None,

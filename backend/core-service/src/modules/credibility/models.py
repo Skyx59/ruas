@@ -51,7 +51,16 @@ class Guide(BaseModel):
 class CertificationSubmit(BaseModel):
     """Result of one LumiSeal session, sent by the integration service."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{
+            "session_id": "sesi-001",
+            "user_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "guide_version": "1.0",
+            "score": 82,
+            "misconceptions": [],
+        }]},
+    )
 
     session_id: SessionId
     user_id: UUID4

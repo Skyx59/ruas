@@ -54,7 +54,10 @@ class User(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"email": "budi@example.com", "password": "PasswordRahasia123", "display_name": "Budi"}]},
+    )
 
     email: str = Field(max_length=EMAIL_MAX_LENGTH + 64)
     password: Password
@@ -70,13 +73,16 @@ class RegisterRequest(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"display_name": "Budi S."}]})
 
     display_name: DisplayName
 
 
 class PasswordChange(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"current_password": "PasswordRahasia123", "new_password": "PasswordBaru45678"}]},
+    )
 
     current_password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
     new_password: Password
@@ -97,7 +103,7 @@ class TokenPair(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"refresh_token": "<refresh_token dari login>"}]})
 
     refresh_token: str = Field(min_length=20, max_length=256)
 
@@ -116,7 +122,10 @@ class UserProfile(BaseModel):
 
 
 class UserStatusUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"status": "blocked", "reason": "Mengirim laporan palsu berulang"}]},
+    )
 
     status: Literal["active", "blocked"]
     reason: Reason
@@ -143,7 +152,10 @@ class ApiClient(BaseModel):
 
 
 class ApiClientCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"name": "Kelompok 5", "kind": "mitra", "reason": "Akses Risk API untuk tugas integrasi"}]},
+    )
 
     name: ApiClientName
     kind: ApiClientKind
@@ -175,6 +187,6 @@ class ApiClientCreated(ApiClient):
 
 
 class ApiKeyRevoke(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"reason": "Kelompok sudah selesai memakai"}]})
 
     reason: Reason

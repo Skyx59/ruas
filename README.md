@@ -7,7 +7,7 @@ RUAS membantu warga memilih perjalanan yang lebih aman berdasarkan kondisi jalan
 
 | Bagian | Isi |
 | --- | --- |
-| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. 376 tes lulus |
+| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. 377 tes lulus |
 | Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat LumiSeal, di luar STB. Menjawab `503 CONTRACT_UNAVAILABLE` sampai kontrak LumiSeal tersedia. 30 tes lulus |
 | Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). 65 tes Jest lulus |
 
