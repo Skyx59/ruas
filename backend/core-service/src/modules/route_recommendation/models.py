@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import UUID4, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from src.openapi_docs import SAMPLE_DEST_LAT, SAMPLE_DEST_LON, SAMPLE_LAT, SAMPLE_LON
+
 from .constants import RUNNING_MAX_DISTANCE_METERS, RUNNING_MIN_DISTANCE_METERS
 
 Mode = Literal["driving", "foot"]
@@ -26,7 +28,15 @@ class RoundTrip(BaseModel):
 
 
 class RouteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{
+            "origin": {"latitude": SAMPLE_LAT, "longitude": SAMPLE_LON, "label": "Alun-alun Bandung"},
+            "destination": {"latitude": SAMPLE_DEST_LAT, "longitude": SAMPLE_DEST_LON, "label": "Gedung Sate"},
+            "mode": "driving",
+            "preference": "safest",
+        }]},
+    )
 
     origin: Point
     destination: Point | None = Field(default=None, description="Required unless round_trip is given")
@@ -118,7 +128,16 @@ class RoadRisk(BaseModel):
 
 
 class SavedRouteCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{
+            "name": "Rumah ke Kantor",
+            "origin": {"latitude": SAMPLE_LAT, "longitude": SAMPLE_LON, "label": "Alun-alun Bandung"},
+            "destination": {"latitude": SAMPLE_DEST_LAT, "longitude": SAMPLE_DEST_LON, "label": "Gedung Sate"},
+            "mode": "driving",
+            "preference": "balanced",
+        }]},
+    )
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     origin: Point
@@ -128,6 +147,8 @@ class SavedRouteCreate(BaseModel):
 
 
 class SavedRoute(SavedRouteCreate):
+    model_config = ConfigDict(json_schema_extra=None)
+
     id: UUID4
     created_at: datetime
 
@@ -151,7 +172,16 @@ class AlertList(BaseModel):
 
 
 class RunningRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{
+            "latitude": SAMPLE_DEST_LAT,
+            "longitude": SAMPLE_DEST_LON,
+            "start_at": "2026-12-20T06:00:00+07:00",
+            "average_distance_meters": 5000,
+            "pace_minutes_per_km": 7,
+        }]},
+    )
 
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)

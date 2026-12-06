@@ -22,7 +22,7 @@ class PlanInfo(BaseModel):
 
 
 class CheckoutRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"plan": "plus"}]})
 
     plan: Literal["plus"] = "plus"
 
@@ -57,6 +57,13 @@ class SubscriptionStatus(BaseModel):
 
 class PaymentWebhook(BaseModel):
     """Payment result sent by the payment provider (mock QRIS contract)."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{
+        "transaction_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        "status": "paid",
+        "amount": 15000,
+        "paid_at": "2026-12-20T10:00:00+07:00",
+    }]})
 
     transaction_id: UUID4
     status: Literal["paid", "failed", "expired"]

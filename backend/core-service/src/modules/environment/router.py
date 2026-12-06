@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from src.middleware.errors import ErrorResponse
+from src.openapi_docs import SAMPLE_LAT, SAMPLE_LON, sample
 
 from .open_meteo import SourceUnavailable
 
@@ -28,8 +29,8 @@ class WeatherReport(BaseModel):
 @router.get("/weather", responses={status: {"model": ErrorResponse} for status in (404, 422, 503)})
 def weather(
     request: Request,
-    lat: Annotated[float, Query(ge=-90, le=90)],
-    lon: Annotated[float, Query(ge=-180, le=180)],
+    lat: Annotated[float, Query(ge=-90, le=90, openapi_examples=sample(SAMPLE_LAT, "Bandung"))],
+    lon: Annotated[float, Query(ge=-180, le=180, openapi_examples=sample(SAMPLE_LON, "Bandung"))],
     at: Annotated[datetime | None, Query(description="Time of interest (UTC when no offset is given); default now")] = None,
 ) -> WeatherReport:
     """Hourly Open-Meteo forecast for the hour containing `at`.

@@ -32,6 +32,7 @@ from src.modules.road_conditions.service import RoadConditionService
 from src.modules.route_recommendation.ors import OrsAdapter
 from src.modules.route_recommendation.router import router as routes_router
 from src.modules.route_recommendation.service import RouteService
+from src.openapi_docs import API_DESCRIPTION
 from src.routes.health import router as health_router
 
 logger = logging.getLogger("ruas")
@@ -54,9 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="RUAS Core Service",
         version="1.0.0",
-        description=(
-            "RUAS health, identity, moderation, road conditions, credibility, environment, routes and billing API."
-        ),
+        description=API_DESCRIPTION,
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         redoc_url=None,

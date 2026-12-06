@@ -6,7 +6,7 @@ Pemeriksaan 5 Desember 2026 di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14
 
 | Bagian | Perintah | Hasil |
 | --- | --- | --- |
-| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **376 lulus**, 0 gagal |
+| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **377 lulus**, 0 gagal |
 | Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **30 lulus**, 0 gagal |
 | Mobile | `cd mobile && npm test` | **65 lulus** (5 suite), 0 gagal |
 | Bundle Android | `npx expo export --platform android` | Lulus, 1.373 modul |
