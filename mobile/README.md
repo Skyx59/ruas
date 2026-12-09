@@ -26,9 +26,20 @@ Nilai `EXPO_PUBLIC_*` ikut terbaca di bundle aplikasi, jadi jangan isi dengan se
 
 ## Navigasi
 
-Saat dibuka, aplikasi menampilkan animasi pembuka (logo memantul, garis rute tergambar, nama dan slogan muncul; dilewati bila pengaturan kurangi animasi aktif). Setelah itu, tanpa sesi tersimpan, layar pertama adalah **Login**, dengan pilihan Daftar atau "Lanjut tanpa akun" untuk fitur publik. Sesi tersimpan langsung membuka tab utama. Logout dan sesi kedaluwarsa kembali ke Login.
+Saat dibuka, aplikasi menampilkan animasi pembuka sekitar 1,7 detik (logo memantul, huruf R tergambar sebagai rute dari titik awal lewat titik singgah ke tujuan, nama dan slogan muncul; dilewati bila pengaturan kurangi animasi aktif). Setelah itu, tanpa sesi tersimpan, layar pertama adalah **Login**, dengan pilihan Daftar atau "Lanjut tanpa akun" untuk fitur publik. Sesi tersimpan langsung membuka tab utama. Logout dan sesi kedaluwarsa kembali ke Login.
 
-Logo (`src/components/Logo.js`, `assets/icon.png`, `assets/splash-icon.png`) mengikuti brand mark Figma "RUAS · Final". Ikon aplikasi dan splash native baru terlihat di build native (APK atau development build).
+Logo (`src/components/Logo.js`) adalah huruf R yang ditarik sebagai satu rute di dalam kotak bergradasi biru brand mark Figma "RUAS · Final": titik awal di kiri bawah, cincin titik singgah di cekungan R, dan titik tujuan di kanan bawah. Di bawah 20 px cincin digambar sebagai titik penuh. `assets/icon.png`, `assets/android-icon-*.png`, `assets/splash-icon.png`, dan `assets/favicon.png` dibuat dari geometri yang sama. Ikon aplikasi dan splash native baru terlihat di build native (APK atau development build).
+
+Animasi antarmuka (`src/components/motion.js`) hanya menandai perubahan keadaan, berdurasi 150–300 ms, dan dimatikan bila "kurangi gerakan" aktif:
+
+| Bagian | Gerak |
+|---|---|
+| Memuat (`LoadingState`) | Blok abu berdenyut; teks dan ikon muat tetap diam agar terbaca |
+| Gagal, kosong (`ErrorState`, `EmptyState`) | Muncul memudar |
+| Layanan mitra tidak tersedia (`PartnerBanner`) | Bergeser masuk dari atas |
+| Pesan galat form (`Feedback`) | Getar singkat saat pesan baru muncul |
+| Pesan berhasil (`Feedback success`), mis. laporan terkirim | Tanda centang membesar |
+| Masuk, keluar, sesi kedaluwarsa | Tab utama atau Login memudar masuk |
 
 Tab: Home, Peta, Lapor, Rute Saya, Profil.
 

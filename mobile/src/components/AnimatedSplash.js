@@ -6,7 +6,8 @@ import Logo from './Logo';
 
 // Splash native (app.json, plugin expo-splash-screen) menampilkan logo diam di tengah layar.
 // Komponen ini mulai dari bingkai yang sama, lalu: logo memantul naik, garis rute kuning
-// tergambar dari asal ke tujuan, nama dan slogan muncul, kemudian seluruh layar memudar.
+// (huruf R) tergambar dari titik awal lewat titik singgah ke tujuan; cincin singgah dan titik
+// tujuan berdenyut saat dilewati garis (lihat Logo.js); nama dan slogan muncul, lalu layar memudar.
 const LOGO_SIZE = 94; // ukuran kotak logo di splash native (imageWidth 120 x 800/1024)
 const DURATION = { pop: 420, trace: 650, text: 380, hold: 250, fade: 300 };
 

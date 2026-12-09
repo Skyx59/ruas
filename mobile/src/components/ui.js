@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
 import { theme } from '../theme';
 import Logo from './Logo';
+import { usePop, useShake } from './motion';
 
 export function Icon({ name, size = 20, color = theme.colors.primary, style }) {
   return <Feather name={name} size={size} color={color} style={style} />;
@@ -155,8 +156,18 @@ export function Notice({ title, detail, icon = 'info', tone = 'primary', onPress
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress}>{content}</Pressable> : content;
 }
 
+/** Pesan di bawah field/tombol. Galat bergetar singkat saat muncul; berhasil diawali tanda centang. */
 export function Feedback({ message, neutral = false, success = false }) {
-  return message ? <AppText accessibilityLiveRegion="polite" variant="caption" color={success ? theme.colors.success : neutral ? theme.colors.muted : theme.colors.danger}>{message}</AppText> : null;
+  const error = !success && !neutral;
+  const shake = useShake(message, error);
+  const pop = usePop(success ? message : null);
+  if (!message) return null;
+  const color = success ? theme.colors.success : neutral ? theme.colors.muted : theme.colors.danger;
+  if (success) return <View style={styles.row} accessibilityLiveRegion="polite">
+    <Animated.View style={pop}><Icon name="check-circle" size={16} color={color} /></Animated.View>
+    <AppText variant="caption" color={color} style={styles.flex}>{message}</AppText>
+  </View>;
+  return <Animated.View style={error ? shake : null}><AppText accessibilityLiveRegion="polite" variant="caption" color={color}>{message}</AppText></Animated.View>;
 }
 
 export function ProgressBar({ value, max, color = theme.colors.primary, track = theme.colors.border, height = 6 }) {
