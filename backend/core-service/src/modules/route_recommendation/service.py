@@ -24,7 +24,9 @@ from .constants import (
     DEPARTURE_SUGGESTION_HORIZON,
     DEPARTURE_SUGGESTION_LIMIT,
     DEPARTURE_SUGGESTION_STEP,
+    HAZARD_AVOID_RADIUS_METERS,
     ORS_PROFILES,
+    SAME_ROUTE_TOLERANCE,
     SAVED_ROUTE_LIMITS,
     SEVERITY_POINTS,
     UNMATCHED_FLOOD_FACTOR,
@@ -47,6 +49,7 @@ from .models import (
 )
 from .ors import OrsAdapter, RouteGeometry, RouteNotFound
 from .risk import (
+    SEVERITY_LABELS,
     STATUS_LABELS,
     TYPE_LABELS,
     Hazard,
@@ -165,7 +168,11 @@ class RouteService:
         for item in sorted(found, key=lambda h: -h.hazard.risk):
             h = item.hazard
             label = TYPE_LABELS.get(h.incident_type, h.incident_type)
-            reasons.append(f"Melewati {label} ({STATUS_LABELS[h.status]}, keparahan {h.severity}) dengan risiko {h.risk:g}.")
+            if h.source == "petabencana":
+                reasons.append(f"Melewati {label} yang dilaporkan di PetaBencana.")
+            else:
+                severity = SEVERITY_LABELS.get(h.severity, h.severity)
+                reasons.append(f"Melewati {label} {severity} ({STATUS_LABELS[h.status]}).")
         return reasons
 
     # --- routes ---------------------------------------------------------------------------
@@ -182,18 +189,28 @@ class RouteService:
         )
         return risk, closed
 
-    def _option(self, route: RouteGeometry, risk: RouteRisk, closed: bool, depart_at: datetime) -> dict:
+    @staticmethod
+    def _avoid(points: list[Hazard], radius: float) -> dict:
+        return {"type": "MultiPolygon", "coordinates": [[circle_polygon(p.latitude, p.longitude, radius)] for p in points]}
+
+    @staticmethod
+    def _same_route(a: RouteGeometry, b: RouteGeometry) -> bool:
+        def close(x: float, y: float) -> bool:
+            return abs(x - y) <= SAME_ROUTE_TOLERANCE * max(x, y, 1.0)
+        return close(a.distance_meters, b.distance_meters) and close(a.duration_seconds, b.duration_seconds)
+
+    def _option(self, route: RouteGeometry, risk: RouteRisk, closed: bool, depart_at: datetime, detour: bool = False) -> dict:
         reasons = self._hazard_reasons(risk.hazards)
         if risk.weather_note:
             reasons.append(risk.weather_note)
         if closed:
-            reasons.append("Melewati hambatan berat yang dianggap jalan tertutup; tidak ada alternatif yang menghindarinya.")
+            reasons.append("Melewati jalan yang tertutup hambatan berat; belum ada rute yang menghindarinya.")
         return {
             "eta_seconds": round(route.duration_seconds, 1), "distance_meters": round(route.distance_meters, 1),
             "arrival_at": depart_at + timedelta(seconds=route.duration_seconds),
             "risk_score": risk.score, "risk_level": level_for(risk.score), "incident_risk": risk.incident_risk,
             "weather_risk": risk.weather_risk, "hazards": self._summaries(risk.hazards), "reasons": reasons,
-            "passes_closure": closed, "geometry": route.coordinates, "_route": route,
+            "passes_closure": closed, "avoids_hazards": detour, "geometry": route.coordinates, "_route": route,
         }
 
     def _departure_suggestions(self, best: dict, hazards: list[Hazard], depart_at: datetime) -> list[DepartureSuggestion]:
@@ -246,20 +263,36 @@ class RouteService:
         closures = [h for h in hazards if h.source == "incident" and h.incident_type == CLOSURE_TYPE and h.severity == CLOSURE_SEVERITY]
         if closures and any(closed for _, _, closed in assessed):
             # A high-severity obstacle is a closed road: avoid its area and ask ORS again.
-            polygons = {"type": "MultiPolygon", "coordinates": [
-                [circle_polygon(c.latitude, c.longitude, CLOSURE_AVOID_RADIUS_METERS)] for c in closures
-            ]}
             try:
-                rerouted = self.ors.directions(profile, coordinates, avoid_polygons=polygons, round_trip=round_trip)
+                rerouted = self.ors.directions(profile, coordinates, avoid_polygons=self._avoid(closures, CLOSURE_AVOID_RADIUS_METERS),
+                                               round_trip=round_trip)
                 assessed = [(route, *self._assess_route(route, hazards, depart_at, fetched)) for route in rerouted]
                 avoided = len(closures)
             except (RouteNotFound, SourceError):
                 pass  # keep the original routes; they are flagged as passing a closure
 
-        options = rank([self._option(route, risk, closed, depart_at) for route, risk, closed in assessed], request.preference)
+        detours: set[int] = set()
+        on_route = {item.hazard.id: item.hazard for _, risk, _ in assessed for item in risk.hazards}
+        if round_trip is None and on_route:
+            # ORS often returns a single route for short city trips. When the routes pass incidents,
+            # ask once more for routes around them, so there is a real alternative to compare.
+            try:
+                avoid = self._avoid(list(on_route.values()), HAZARD_AVOID_RADIUS_METERS)
+                if avoided:  # keep avoiding the closed roads too
+                    avoid["coordinates"] += self._avoid(closures, CLOSURE_AVOID_RADIUS_METERS)["coordinates"]
+                around = self.ors.directions(profile, coordinates, round_trip=None, avoid_polygons=avoid)
+            except (RouteNotFound, SourceError):
+                around = []
+            for route in around:
+                if not any(self._same_route(route, known) for known, _, _ in assessed):
+                    detours.add(id(route))
+                    assessed.append((route, *self._assess_route(route, hazards, depart_at, fetched)))
+
+        options = rank([self._option(route, risk, closed, depart_at, id(route) in detours) for route, risk, closed in assessed],
+                       request.preference)
         if avoided:
             for option in options:
-                option["reasons"].append(f"Menghindari {avoided} titik hambatan berat (jalan tertutup).")
+                option["reasons"].append(f"Menghindari {avoided} titik jalan tertutup.")
 
         suggestions, departure_note = None, None
         if request.round_trip is None:

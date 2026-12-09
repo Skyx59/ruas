@@ -15,7 +15,7 @@ import { theme } from '../theme';
 export function WeightBars({ incident }) {
   const max = Math.max(incident.ongoingWeight, incident.clearedWeight, 1);
   return <View style={{ gap: 6 }}>
-    <View style={layout.between}><AppText variant="tiny" color={theme.colors.success}>Masih terjadi {formatNumber(incident.ongoingWeight)} · {incident.ongoingAccounts} akun</AppText><AppText variant="tiny" color={theme.colors.danger}>Sudah selesai {formatNumber(incident.clearedWeight)} · {incident.clearedAccounts} akun</AppText></View>
+    <View style={layout.between}><AppText variant="tiny" color={theme.colors.success}>Masih terjadi: {incident.ongoingAccounts} orang (bobot {formatNumber(incident.ongoingWeight)})</AppText><AppText variant="tiny" color={theme.colors.dangerText}>Sudah selesai: {incident.clearedAccounts} orang (bobot {formatNumber(incident.clearedWeight)})</AppText></View>
     <View style={[layout.row, { gap: 4 }]}>
       <View style={layout.flex}><ProgressBar value={incident.ongoingWeight} max={max} color={theme.colors.success} /></View>
       <View style={layout.flex}><ProgressBar value={incident.clearedWeight} max={max} color={theme.colors.danger} /></View>
@@ -72,11 +72,11 @@ export default function ModerationQueueScreen({ navigation }) {
   const data = queue.data;
   const pending = data ? data.disputed.length + data.riskyAccounts.filter(account => account.isActive).length : null;
   return <Screen>
-    <Header navigation={navigation} title="Antrean Moderasi" subtitle={pending == null ? 'Khusus admin' : `Khusus admin · ${pending} perlu tindakan`}
+    <Header navigation={navigation} title="Antrean Moderasi" subtitle={pending == null ? 'Khusus admin' : `${pending} perlu ditinjau`}
       trailing={<IconButton icon="key" accessibilityLabel="Kelola API key" onPress={() => navigation.navigate('KelolaApiKey')} />} />
     <Chips options={[
-      { value: 'disputed', label: `Diperdebatkan${data ? ` · ${data.disputed.length}` : ''}` },
-      { value: 'risky', label: `Akun berisiko${data ? ` · ${data.riskyAccounts.length}` : ''}` },
+      { value: 'disputed', label: `Diperdebatkan${data ? ` (${data.disputed.length})` : ''}` },
+      { value: 'risky', label: `Akun berisiko${data ? ` (${data.riskyAccounts.length})` : ''}` },
     ]} value={tab} onChange={setTab} />
     <ResourceView resource={queue} loading={<LoadingState message="Memuat antrean…" />} errorTitle="Antrean belum bisa dimuat">
       {value => tab === 'disputed' ? <>
@@ -85,10 +85,10 @@ export default function ModerationQueueScreen({ navigation }) {
           : value.disputed.map(item => <Card key={item.id} style={{ gap: 12 }}>
             <View style={layout.row}>
               <TypeIcon type={item.type} />
-              <View style={layout.flex}><AppText variant="label" numberOfLines={1}>{item.typeLabel}{item.locationLabel ? ` di ${item.locationLabel}` : ''}</AppText><AppText variant="tiny" color={theme.colors.muted}>{item.reportCount} laporan · keparahan {item.severityLabel.toLowerCase()}</AppText></View>
+              <View style={layout.flex}><AppText variant="label" numberOfLines={1}>{item.typeLabel}{item.locationLabel ? ` di ${item.locationLabel}` : ''}</AppText><AppText variant="tiny" color={theme.colors.muted}>{item.reportCount} laporan, keparahan {item.severityLabel.toLowerCase()}</AppText></View>
             </View>
             <WeightBars incident={item} />
-            <View style={layout.between}><AppText variant="tiny" color={theme.colors.muted}>Dibuka {formatTime(item.createdAt)} · aktivitas terakhir {formatTime(item.lastActivityAt)}</AppText><Button title="Tinjau" small onPress={() => navigation.navigate('ModerasiKejadian', { incidentId: item.id })} /></View>
+            <View style={layout.between}><AppText variant="tiny" color={theme.colors.muted}>Dibuka {formatTime(item.createdAt)}, terakhir aktif {formatTime(item.lastActivityAt)}</AppText><Button title="Tinjau" small onPress={() => navigation.navigate('ModerasiKejadian', { incidentId: item.id })} /></View>
           </Card>)}
       </> : <>
         <AppText variant="tiny" color={theme.colors.muted}>Akun dengan minimal {value.minReports} laporan yang {percent(value.refutedRatioThreshold)} atau lebih laporannya terbantah. Periksa laporannya di detail kejadian sebelum memblokir.</AppText>

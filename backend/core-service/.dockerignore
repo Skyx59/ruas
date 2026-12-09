@@ -4,3 +4,4 @@
 !src/
 !src/**/*.py
 !src/*.py
+!src/**/guide/*.pdf

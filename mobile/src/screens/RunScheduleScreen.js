@@ -69,7 +69,7 @@ export default function RunScheduleScreen({ route, navigation }) {
 
   const fromHistory = Boolean(stats);
   return <Screen footer={<><Feedback message={assessment ? action.message : ''} /><Button title={assessment ? 'Nilai ulang' : 'Nilai risiko jadwal ini'} busy={action.busy} onPress={assess} /></>}>
-    <Header navigation={navigation} title={program.name} subtitle={['Program TrainTracker', program.scheduledAt && formatDate(program.scheduledAt)].filter(Boolean).join(' · ')} />
+    <Header navigation={navigation} title={program.name} subtitle={program.scheduledAt ? formatDate(program.scheduledAt) : 'Program TrainTracker'} />
 
     <Card style={{ flexDirection: 'row', paddingVertical: 14 }}>
       {[[program.targetDistanceMeters ? formatDistance(program.targetDistanceMeters) : '—', 'Target jarak'],
@@ -99,7 +99,7 @@ export default function RunScheduleScreen({ route, navigation }) {
       {assessment.loopRoute ? <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border }}>
         <LiveMap height={170} points={[start]} routes={[{ id: 'loop', geometry: assessment.loopRoute.geometry, selected: true }]} attribution
           overlay={<View style={{ position: 'absolute', top: 10, left: 10, zIndex: 2, flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: theme.colors.surface }}>
-            <Icon name="repeat" size={13} /><AppText variant="tinyStrong">Rute melingkar · {formatDistance(assessment.loopRoute.distanceMeters)}</AppText></View>} />
+            <Icon name="repeat" size={13} /><AppText variant="tinyStrong">Rute melingkar {formatDistance(assessment.loopRoute.distanceMeters)}</AppText></View>} />
       </View> : assessment.loopRouteNote && <Notice icon="repeat" title={assessment.loopRouteNote} onPress={plan === 'plus' ? undefined : () => navigation.navigate('PaketPlus')} />}
 
       <SectionHeading right={<AppText variant="tiny" color={theme.colors.muted}>{formatDate(assessment.startAt)}</AppText>}>Risiko per jam</SectionHeading>

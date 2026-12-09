@@ -298,3 +298,9 @@ def test_admin_accounts_cannot_be_certified(app):
     response = submit(app, app.admin, score=95)
     assert response.status_code == 403
     assert "moderation only" in response.json()["error"]["message"]
+
+
+def test_bundled_guide_pdf_is_public(anonymous):
+    response = anonymous.get("/api/credibility/guide/pdf")
+    assert response.status_code == 200 and response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")

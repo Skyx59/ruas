@@ -27,14 +27,14 @@ function KeyCard({ item, onRevoked }) {
   }
   return <Card style={[{ gap: 10 }, revoked && { opacity: 0.6 }]}>
     <View style={layout.between}>
-      <View style={layout.flex}><AppText variant="heading">{item.name}</AppText><AppText variant="tiny" color={theme.colors.muted}>Paket {apiKeyKinds[item.kind]} · {item.scopes.join(', ')}</AppText></View>
+      <View style={layout.flex}><AppText variant="heading">{item.name}</AppText><AppText variant="tiny" color={theme.colors.muted}>Paket {apiKeyKinds[item.kind]}, akses {item.scopes.join(', ')}</AppText></View>
       <Badge tone={revoked ? 'muted' : 'success'}>{revoked ? 'Dicabut' : 'Aktif'}</Badge>
     </View>
     <View style={{ padding: 10, borderRadius: 10, backgroundColor: theme.colors.background }}><AppText variant="caption">{item.keyPrefix}••••••••</AppText></View>
     <View style={layout.between}><AppText variant="tiny" color={theme.colors.muted}>Pemakaian hari ini</AppText><AppText variant="tinyStrong">{item.requestsToday} / {item.dailyQuota}</AppText></View>
     <ProgressBar value={item.requestsToday} max={item.dailyQuota} />
     <View style={layout.between}>
-      <AppText variant="tiny" color={theme.colors.muted}>Dibuat {formatDate(item.createdAt, { weekday: false })}{item.lastUsedAt ? ` · dipakai ${relativeTime(item.lastUsedAt)}` : ''}</AppText>
+      <AppText variant="tiny" color={theme.colors.muted}>Dibuat {formatDate(item.createdAt, { weekday: false })}{item.lastUsedAt ? `, terakhir dipakai ${relativeTime(item.lastUsedAt)}` : ''}</AppText>
       {!revoked && !revoking && <Button title="Cabut" small variant="danger" onPress={() => setRevoking(true)} />}
     </View>
     {revoking && <>

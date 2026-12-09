@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { AppText, Badge, Button, Card, GradientCard, Header, Icon, IconButton, SectionHeading, Screen, layout } from '../components/ui';
 import { ErrorState, EmptyState, LoadingState, ResourceView } from '../components/states';
 import { IncidentCard } from '../components/incidents';
@@ -25,27 +25,51 @@ async function loadWeather(coordinate) {
   return { current: results[0].value, hours: results.slice(1).map((result, index) => ({ at: slots[index + 1], value: result.status === 'fulfilled' ? result.value : null })) };
 }
 
+/** Nama lokasi untuk kartu cuaca: dua bagian pertama alamat, mis. "Jl. Ir. H. Juanda, Dago". */
+function weatherLocation(label) {
+  const parts = (label || '').split(',').map(part => part.trim()).filter(Boolean).slice(0, 2);
+  return parts.join(', ').replace(/^Jalan\s/i, 'Jl. ') || 'Lokasi Anda';
+}
+
+/** Ringkasan beberapa jam ke depan: kapan hujan mulai, atau sampai jam berapa cuaca tetap kering. */
+function rainOutlook(current, hours) {
+  if (describeWeather(current.weatherCode).rain) return 'Sedang hujan di sekitar Anda';
+  const rainy = hours.find(hour => hour.value && describeWeather(hour.value.weatherCode).rain);
+  if (rainy) return `${describeWeather(rainy.value.weatherCode).label} sekitar pukul ${formatTime(rainy.at)}`;
+  const last = [...hours].reverse().find(hour => hour.value);
+  return last ? `Tidak hujan sampai pukul ${formatTime(last.at)}` : null;
+}
+
+/** Cuaca saat ini dan empat jam berikutnya. Susunannya mengacu pada widget cuaca ponsel. */
 function WeatherCard({ location, weather }) {
   const { current, hours } = weather;
   const description = describeWeather(current.weatherCode);
-  const nextRain = hours.find(hour => hour.value && describeWeather(hour.value.weatherCode).rain);
-  return <GradientCard style={{ gap: 14, borderLeftWidth: 4, borderLeftColor: theme.colors.yellow }}>
-    <View style={layout.between}>
-      <AppText variant="tinyStrong" color="#FFE49B" style={{ letterSpacing: 0.5 }} numberOfLines={1}>{(location || 'LOKASI ANDA').toUpperCase()}</AppText>
-      <AppText variant="tiny" color="#DDE4FF">{current.stale ? 'Data terakhir' : 'Diperbarui'} {formatTime(current.fetchedAt)}</AppText>
+  const outlook = rainOutlook(current, hours);
+  const details = [
+    Number.isFinite(current.precipitationProbability) && `Peluang hujan ${Math.round(current.precipitationProbability)}%`,
+    Number.isFinite(current.windSpeed) && `Angin ${Math.round(current.windSpeed)} km/j`,
+  ].filter(Boolean);
+  return <GradientCard colors={['#2D5BD0', '#4C7BE6']} style={{ gap: 12 }}>
+    <View style={[layout.row, { gap: 5 }]}>
+      <Icon name="navigation" size={12} color={theme.colors.surface} />
+      <AppText variant="label" color={theme.colors.surface} numberOfLines={1} style={layout.flex}>{weatherLocation(location)}</AppText>
     </View>
-    <View style={layout.row}>
-      <AppText style={{ fontFamily: theme.fonts.bold, fontSize: 44, lineHeight: 52, color: theme.colors.surface }}>{Number.isFinite(current.temperature) ? `${Math.round(current.temperature)}°` : '—'}</AppText>
-      <View style={layout.flex}>
-        <AppText variant="heading" color={theme.colors.surface}>{description.label}</AppText>
-        <AppText variant="tiny" color="#DDE4FF">{nextRain ? `${describeWeather(nextRain.value.weatherCode).label} mulai ${formatTime(nextRain.at)}` : 'Tidak ada hujan dalam beberapa jam ke depan'}</AppText>
+    <View style={[layout.between, { alignItems: 'flex-end' }]}>
+      <View style={{ gap: 2 }}>
+        <AppText style={{ fontFamily: theme.fonts.medium, fontSize: 46, lineHeight: 52, color: theme.colors.surface }}>{Number.isFinite(current.temperature) ? `${Math.round(current.temperature)}°` : '—'}</AppText>
+        {details.length > 0 && <AppText variant="tiny" color="#E4EBFF">{details.join(', ')}</AppText>}
       </View>
-      <Icon name={description.icon} size={40} color={theme.colors.surface} />
+      <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 1, paddingLeft: 12 }}>
+        <Icon name={description.icon} size={30} color={theme.colors.surface} />
+        <AppText variant="label" color={theme.colors.surface}>{description.label}</AppText>
+        {outlook && <AppText variant="tiny" color="#E4EBFF" style={{ textAlign: 'right' }}>{outlook}</AppText>}
+      </View>
     </View>
-    <View style={[layout.row, { gap: 8 }]}>{hours.map(hour => {
+    <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.25)' }} />
+    <View style={layout.row}>{hours.map(hour => {
       const hourly = hour.value ? describeWeather(hour.value.weatherCode) : null;
-      return <View key={hour.at.toISOString()} style={{ flex: 1, alignItems: 'center', gap: 3, paddingVertical: 8, borderRadius: 12, backgroundColor: hourly?.rain ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.12)' }}>
-        <AppText variant="tiny" color="#DDE4FF">{formatTime(hour.at)}</AppText>
+      return <View key={hour.at.toISOString()} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 6, borderRadius: 10, backgroundColor: hourly?.rain ? 'rgba(255,255,255,0.18)' : 'transparent' }}>
+        <AppText variant="tiny" color="#E4EBFF">{formatTime(hour.at)}</AppText>
         <Icon name={hourly?.icon || 'minus'} size={16} color={hourly?.rain ? '#FFE49B' : theme.colors.surface} />
         <AppText variant="tinyStrong" color={theme.colors.surface}>{Number.isFinite(hour.value?.temperature) ? `${Math.round(hour.value.temperature)}°` : '—'}</AppText>
       </View>;
@@ -68,20 +92,21 @@ function ActiveRouteCard({ route, onOpen }) {
     </View>
     <View style={layout.divider} />
     <View style={layout.between}>
-      <View style={layout.row}><Icon name="clock" size={15} color={theme.colors.muted} /><AppText variant="caption">{formatDuration(route.etaSeconds)} · {formatDistance(route.distanceMeters)}</AppText></View>
+      <View style={layout.row}><Icon name="clock" size={15} color={theme.colors.muted} /><AppText variant="caption">{formatDuration(route.etaSeconds)}, {formatDistance(route.distanceMeters)}</AppText></View>
       {route.reasons[0] && <View style={[layout.row, layout.flex, { justifyContent: 'flex-end', gap: 5 }]}><Icon name="shield" size={14} color={theme.colors.success} /><AppText variant="tiny" color={theme.colors.success} numberOfLines={1} style={{ flexShrink: 1 }}>{route.reasons[0]}</AppText></View>}
     </View>
   </Card></Pressable>;
 }
 
 export default function HomeScreen({ navigation }) {
-  const { account, activeRoute, deviceLocation, locationMessage, locate } = useAppContext();
+  const { account, activeRoute, deviceLocation, locationMessage, locate, isAdmin } = useAppContext();
+  const { width } = useWindowDimensions();
   const coordinate = deviceLocation?.coordinate;
   const weather = useResource(() => loadWeather(coordinate), [coordinate?.latitude, coordinate?.longitude], { enabled: Boolean(coordinate) });
   const nearby = useResource(() => ruas.listIncidents({ coordinate, radius: NEARBY_RADIUS_METERS }), [coordinate?.latitude, coordinate?.longitude], { enabled: Boolean(coordinate) });
   const name = account?.displayName || account?.email?.split('@')[0];
   return <Screen>
-    <Header brand title={name ? `Halo, ${name}` : 'Halo'} trailing={<IconButton icon="bell" accessibilityLabel="Peringatan rute" onPress={() => navigation.navigate('RuteSaya')} />} />
+    <Header brand title={name ? `Halo, ${name}` : 'Halo'} trailing={isAdmin ? null : <IconButton icon="bell" accessibilityLabel="Peringatan" onPress={() => navigation.navigate('Peringatan')} />} />
     <Pressable accessibilityRole="button" accessibilityLabel="Cari tujuan" onPress={() => navigation.navigate('PilihLokasi', { selection: 'destination', search: true })} style={{ minHeight: 54, borderRadius: 15, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="search" size={20} color={theme.colors.muted} />
       <AppText variant="body" color={theme.colors.muted} style={layout.flex}>Mau ke mana hari ini?</AppText>
@@ -90,8 +115,8 @@ export default function HomeScreen({ navigation }) {
 
     {!coordinate ? <Card style={{ gap: 8 }}>
       <AppText variant="label">Lokasi belum tersedia</AppText>
-      <AppText variant="caption" color={theme.colors.muted}>{locationMessage || 'Mencari lokasi Anda untuk cuaca dan kejadian sekitar…'}</AppText>
-      <Button title="Gunakan GPS" small variant="outline" icon="navigation" onPress={() => locate().catch(() => {})} />
+      <AppText variant="caption" color={theme.colors.muted}>{locationMessage || 'Mencari lokasi Anda…'}</AppText>
+      <Button title="Coba lagi" small variant="outline" icon="navigation" onPress={() => locate().catch(() => {})} />
     </Card> : <ResourceView resource={weather} loading={<LoadingState message="Memuat kondisi cuaca terbaru" height={190} />} errorTitle="Cuaca belum bisa dimuat">
       {data => <WeatherCard location={deviceLocation.label} weather={data} />}
     </ResourceView>}
@@ -99,16 +124,24 @@ export default function HomeScreen({ navigation }) {
     <View style={layout.section}>
       <SectionHeading action={activeRoute ? 'Lihat rute' : undefined} onAction={() => navigation.navigate('RekomendasiRute')}>Rute aktif</SectionHeading>
       {activeRoute ? <ActiveRouteCard route={activeRoute} onOpen={() => navigation.navigate('RekomendasiRute')} />
-        : <Card><AppText variant="caption" color={theme.colors.muted}>Belum ada rute aktif. Cari tujuan, bandingkan alternatif, lalu mulai rute.</AppText></Card>}
+        : <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PilihLokasi', { selection: 'destination', search: true })}>
+          <Card style={[layout.between, { paddingVertical: 12 }]}>
+            <AppText variant="caption" color={theme.colors.muted}>Belum ada rute aktif</AppText>
+            <View style={[layout.row, { gap: 2 }]}><AppText variant="caption" color={theme.colors.primary} style={{ fontFamily: theme.fonts.medium }}>Cari rute</AppText><Icon name="chevron-right" size={16} color={theme.colors.primary} /></View>
+          </Card>
+        </Pressable>}
     </View>
 
     <View style={layout.section}>
-      <SectionHeading action="Buka peta" onAction={() => navigation.navigate('Peta')}>Sekitar Anda</SectionHeading>
+      <SectionHeading action="Peta" onAction={() => navigation.navigate('Peta')}>Sekitar Anda</SectionHeading>
       {!coordinate ? <AppText variant="caption" color={theme.colors.muted}>Aktifkan lokasi untuk melihat kejadian di sekitar Anda.</AppText>
         : <ResourceView resource={nearby} loading={<LoadingState message="Memuat kondisi jalan terbaru" height={110} />} errorTitle="Kejadian sekitar belum bisa dimuat"
-          empty={<EmptyState icon="check-circle" title="Tidak ada kejadian aktif" detail={`Belum ada laporan warga dalam ${formatDistance(NEARBY_RADIUS_METERS)} dari lokasi Anda.`} />}>
-          {items => <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 16 }} style={{ marginRight: -16 }}>
-            {items.map(item => <IncidentCard key={item.id} incident={item} onPress={() => navigation.navigate('DetailKejadian', { incidentId: item.id })} />)}
+          empty={<EmptyState icon="check-circle" title="Jalan di sekitar Anda lancar" detail={`Tidak ada laporan dalam ${formatDistance(NEARBY_RADIUS_METERS)} dari lokasi Anda.`} />}>
+          {/* Satu laporan: selebar layar. Beberapa laporan: digulir ke samping, kartu berikutnya terlihat sebagian. */}
+          {items => <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 16 }} style={{ marginRight: -16 }}
+            snapToInterval={items.length > 1 ? Math.round(width * 0.78) + 12 : undefined} decelerationRate="fast">
+            {items.map(item => <IncidentCard key={item.id} incident={item} width={items.length > 1 ? Math.round(width * 0.78) : width - 32}
+              onPress={() => navigation.navigate('DetailKejadian', { incidentId: item.id })} />)}
           </ScrollView>}
         </ResourceView>}
     </View>

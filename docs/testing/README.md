@@ -6,7 +6,7 @@ Pemeriksaan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker D
 
 | Bagian | Perintah | Hasil |
 | --- | --- | --- |
-| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **404 lulus**, 0 gagal |
+| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **407 lulus**, 0 gagal |
 | Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **45 lulus**, 0 gagal |
 | Mobile | `cd mobile && npm test` | **86 lulus** (8 suite), 0 gagal |
 | Bundle Android | `npx expo export --platform android` | Lulus (1.800 modul) |
@@ -29,9 +29,9 @@ Pemeriksaan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker D
 | `test_incidents.py`, `test_incident_status.py` | 74 | Penggabungan 150 m, masa berlaku, urutan status 1–8, konfirmasi, batas per tingkat, moderasi spam, keputusan ADMIN, laporan bersamaan, radius saksi 300 m, ADMIN tidak bisa melapor atau mengonfirmasi, `is_mine` |
 | `test_photos.py` | 11 | Unggah foto JPEG ≤ 500 KB oleh pemilik laporan, 403/404/409/413/415, batas total penyimpanan (507), baca publik, `has_photo`, foto dihapus saat spam dan dipangkas saat kejadian selesai |
 | `test_reporting_profile.py` | 15 | Riwayat dan statistik milik sendiri, privasi pemilik di endpoint publik |
-| `test_credibility.py` | 32 | Aturan tingkat dan bobot, sertifikasi (lulus, idempoten, 24 jam, versi panduan, akun ADMIN ditolak), terdukung dan terbantah |
+| `test_credibility.py` | 33 | Aturan tingkat dan bobot, sertifikasi (lulus, idempoten, 24 jam, versi panduan, akun ADMIN ditolak), terdukung dan terbantah |
 | `test_environment.py` | 21 | Open-Meteo dan PetaBencana dengan cache, fallback cache lama, bukti banjir untuk `verified`, `/environment/floods` (radius, `stale`, 503 sebelum data pertama) |
-| `test_routes.py` | 31 | Adapter ORS, saran tempat, fitur pribadi ditolak untuk ADMIN, risiko kejadian dan cuaca per jam melintas, jalan tertutup, preferensi, rute tersimpan per paket, peringatan Plus, lari aman, Risk API dan kuota, saran jam berangkat |
+| `test_routes.py` | 33 | Adapter ORS, rute memutar yang menghindari kejadian di jalur, saran tempat, fitur pribadi ditolak untuk ADMIN, risiko kejadian dan cuaca per jam melintas, jalan tertutup, preferensi, rute tersimpan per paket, peringatan Plus, lari aman, Risk API dan kuota, saran jam berangkat |
 | `test_billing.py` | 25 | Checkout QRIS tiruan, ADMIN tidak bisa berlangganan, tanda tangan webhook, idempoten dan bersamaan, QR kedaluwarsa, perpanjangan tanpa tumpuk, status final, `/developer/usage` |
 
 Tes memakai SQLite dan direktori foto sementara, serta tiruan untuk sumber eksternal (ORS, Open-Meteo, PetaBencana). Tidak ada request ke layanan pihak ketiga.

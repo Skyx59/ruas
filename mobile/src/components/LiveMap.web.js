@@ -3,7 +3,7 @@ import { AppText, TextLink, layout } from './ui';
 import { theme } from '../theme';
 
 export function MapAttribution() {
-  return <AppText variant="tiny" color={theme.colors.muted}>© openrouteservice · © OpenStreetMap contributors</AppText>;
+  return <AppText variant="tiny" color={theme.colors.muted}>© openrouteservice, © OpenStreetMap</AppText>;
 }
 
 /** Pratinjau web tidak memuat peta interaktif; daftar kejadian tetap bisa dipilih. */
@@ -12,7 +12,7 @@ export default function LiveMap({ incidents = [], onSelectIncident, height = 230
     {overlay}
     <AppText variant="label">Peta interaktif tersedia di Android dan iOS.</AppText>
     <AppText variant="caption" color={theme.colors.muted}>Buka RUAS di Expo Go untuk memilih titik di peta.</AppText>
-    <View style={layout.group}>{incidents.slice(0, 6).map(item => <TextLink key={item.id} onPress={() => onSelectIncident?.(item)}>{item.typeLabel} · {item.locationLabel || 'Lokasi kejadian'}</TextLink>)}</View>
+    <View style={layout.group}>{incidents.slice(0, 6).map(item => <TextLink key={item.id} onPress={() => onSelectIncident?.(item)}>{item.typeLabel}, {item.locationLabel || 'lokasi kejadian'}</TextLink>)}</View>
     {attribution && <MapAttribution />}
   </View>;
 }

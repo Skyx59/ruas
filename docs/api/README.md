@@ -65,6 +65,7 @@ Kejadian memuat `status` (`unconfirmed`, `confirmed`, `verified`, `disputed`, `r
 | --- | --- | --- |
 | GET `/credibility/me` | Login | `tier`, `weight`, `certification`, `track_record`, `report_quota`, dan `progress` (`certified`, `supported_reports`, `supported_required`, `refuted_ratio`, `refuted_max`, `next_level`) |
 | GET `/credibility/guide` | Publik | `{version, pdf_url}` panduan pelapor; `503` bila belum dikonfigurasi |
+| GET `/credibility/guide/pdf` | Publik | PDF Panduan Pelaporan RUAS versi 1.0 yang dibundel di core (sumber: `docs/panduan/panduan-pelaporan-ruas.md`). Arahkan `RUAS_CERTIFICATION_GUIDE_URL` ke sini |
 | POST `/credibility/certifications` | X-API-Key `certifications:write` | Hasil sesi LumiSeal dari layanan integrasi; idempoten per `session_id` |
 
 ## Environmental Data
@@ -88,7 +89,7 @@ Laporan banjir yang sama juga dipakai secara internal untuk status `verified` (f
 | GET `/alerts` | USER, Plus | Risiko tiap rute tersimpan, dihitung saat diminta |
 | POST `/running/assess` | USER | `{latitude, longitude, start_at, average_distance_meters, pace_minutes_per_km}` → risiko area, jam lain yang lebih rendah risikonya, dan rute melingkar (Plus) |
 
-ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS_API_KEY` kosong, endpoint rute dan tempat menjawab `503 CONTRACT_UNAVAILABLE`.
+Bila salah satu rute melewati kejadian, core meminta ORS sekali lagi dengan area kejadian itu dihindari (radius 80 m, nilai awal usulan). Rute baru yang berbeda ditandai `avoids_hazards: true`, sehingga selalu ada pembanding saat ada kejadian di jalan. ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS_API_KEY` kosong, endpoint rute dan tempat menjawab `503 CONTRACT_UNAVAILABLE`.
 
 ## Subscription and Billing
 

@@ -78,6 +78,7 @@ class RouteOption(BaseModel):
     hazards: list[HazardSummary]
     reasons: list[str]
     passes_closure: bool
+    avoids_hazards: bool = Field(default=False, description="Found by asking ORS to avoid the incidents on the other routes")
     geometry: list[tuple[float, float]] = Field(description="[longitude, latitude] points")
 
 

@@ -13,9 +13,9 @@ import { formatDate, formatMoment, formatNumber } from '../utils/format';
 import { theme } from '../theme';
 
 const steps = [
-  ['Mulai sesi dengan Lumi', 'Lumi adalah murid AI dari LumiSeal yang belum paham cara melapor di RUAS.'],
-  ['Jelaskan isi panduan', 'Jawab pertanyaan Lumi tentang jenis kejadian, tingkat keparahan, dan contoh laporan yang baik.'],
-  ['Dinilai LumiSeal', 'Skor dikirim ke RUAS. Lulus bila skor minimal 75. Masukan LumiSeal ditampilkan setelah sesi.'],
+  ['Baca panduan', 'Pelajari jenis kejadian, tingkat keparahan, dan cara menulis laporan yang baik.'],
+  ['Ajari Lumi', 'Jelaskan isi panduan dengan kata-kata Anda sendiri. Lumi akan bertanya bila penjelasan belum jelas.'],
+  ['Dapatkan nilai', 'Anda lulus bila skornya minimal 75. Bila belum, coba lagi setelah 24 jam.'],
 ];
 const MESSAGE_MAX = 1000;
 
@@ -50,7 +50,7 @@ function ResultCard({ result }) {
     {list('Miskonsepsi', feedback.misconceptions)}
     {list('Perlu diperdalam', feedback.conceptsToImprove)}
     {list('Saran', feedback.recommendations)}
-    <AppText variant="tiny" color={theme.colors.muted}>Penilaian dari LumiSeal. Kelulusan ditentukan RUAS dari skor; masukan di atas tidak memengaruhi kelulusan.</AppText>
+    <AppText variant="tiny" color={theme.colors.muted}>Dinilai oleh LumiSeal. Kelulusan hanya ditentukan skor; masukan di atas untuk belajar.</AppText>
   </Card>;
 }
 
@@ -99,7 +99,7 @@ function TeachingChat({ navigation, initial, onFinished }) {
   </>}>
     <Header navigation={navigation} title="Ajari Lumi" subtitle={session.topic} />
     <ScrollView ref={scroll} style={layout.flex} contentContainerStyle={{ gap: 10, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
-      <Notice icon="info" detail="Jelaskan dengan kata-kata Anda sendiri. Lumi bertanya balik bila penjelasan belum jelas." />
+      <Notice icon="info" detail="Mulailah menjelaskan isi panduan kepada Lumi, misalnya jenis-jenis kejadian yang bisa dilaporkan." />
       {session.messages.map(message => <Bubble key={message.id} message={message} />)}
       {send.busy && <AppText variant="tiny" color={theme.colors.muted}>Lumi sedang berpikir…</AppText>}
     </ScrollView>
@@ -115,8 +115,8 @@ export default function CertificationScreen({ navigation }) {
   const start = useAction();
   const [partnerError, setPartnerError] = useState(null);
 
-  if (!signedIn) return <Screen><Header navigation={navigation} title="Sertifikasi Pelapor" /><Notice icon="lock" title="Masuk untuk mengikuti sertifikasi" onPress={() => navigation.navigate('Login')} /></Screen>;
-  if (isAdmin) return <Screen><Header navigation={navigation} title="Sertifikasi Pelapor" /><Notice icon="shield" title="Khusus pelapor" detail="Akun admin hanya memoderasi, sehingga tidak mengikuti sertifikasi." /></Screen>;
+  if (!signedIn) return <Screen><Header navigation={navigation} title="Sertifikasi Pelapor" subtitle="Tunjukkan Anda paham cara melapor yang baik" /><Notice icon="lock" title="Masuk untuk mengikuti sertifikasi" onPress={() => navigation.navigate('Login')} /></Screen>;
+  if (isAdmin) return <Screen><Header navigation={navigation} title="Sertifikasi Pelapor" subtitle="Tunjukkan Anda paham cara melapor yang baik" /><Notice icon="shield" title="Khusus pelapor" detail="Akun admin hanya memoderasi, sehingga tidak mengikuti sertifikasi." /></Screen>;
 
   if (session && !result) {
     return <TeachingChat navigation={navigation} initial={session} onFinished={finished => {
@@ -147,11 +147,10 @@ export default function CertificationScreen({ navigation }) {
   }
 
   return <Screen footer={<>
-    {partnerError && <PartnerBanner title="LumiSeal belum tersedia" detail={`${partnerError.message} Sertifikasi bisa diikuti setelah layanan mitra tersedia.`} onRetry={begin} />}
+    {partnerError && <PartnerBanner title="LumiSeal belum bisa dihubungi" detail={partnerError.message} onRetry={begin} />}
     <Feedback message={start.message} />
-    <Button title={result ? 'Kembali ke profil' : 'Mulai sesi dengan Lumi'} busy={start.busy} disabled={!result && (!data || certifiedForCurrent || waiting)}
+    <Button title={result ? 'Kembali ke profil' : 'Mulai'} busy={start.busy} disabled={!result && (!data || certifiedForCurrent || waiting)}
       onPress={result ? () => navigation.goBack() : begin} />
-    <AppText variant="tiny" color={theme.colors.muted} style={{ textAlign: 'center' }}>Lumi adalah murid AI dari LumiSeal. Hasilnya dicatat otomatis di RUAS.</AppText>
   </>}>
     <Header navigation={navigation} title="Sertifikasi Pelapor" subtitle="Tunjukkan Anda paham cara melapor yang baik" />
     {result && <ResultCard result={result} />}
@@ -160,7 +159,7 @@ export default function CertificationScreen({ navigation }) {
         : data && <GradientCard style={{ gap: 14 }}>
           <View style={[layout.row, { gap: 14 }]}>
             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: theme.colors.yellow, alignItems: 'center', justifyContent: 'center' }}><Icon name="award" size={22} color={theme.colors.dark} /></View>
-            <View style={layout.flex}><AppText variant="tiny" color="#FFE49B">Tingkat Anda saat ini</AppText><AppText variant="heading" color={theme.colors.surface}>{tierLabels[data.tier]} · bobot laporan {formatNumber(data.weight)}</AppText></View>
+            <View style={layout.flex}><AppText variant="heading" color={theme.colors.surface}>Pelapor {tierLabels[data.tier].toLowerCase()}</AppText><AppText variant="caption" color="#DDE4FF">Setiap laporan Anda bernilai {formatNumber(data.weight)} poin</AppText></View>
           </View>
           <View style={[layout.row, { gap: 6 }]}>{['baru', 'tersertifikasi', 'terpercaya'].map((tier, index) => <View key={tier} style={[layout.row, { gap: 6 }]}>
             {index > 0 && <Icon name="chevron-right" size={14} color="#DDE4FF" />}
@@ -172,8 +171,8 @@ export default function CertificationScreen({ navigation }) {
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="file-text" size={20} /></View>
       <View style={layout.flex}><AppText variant="label">Panduan Pelaporan RUAS</AppText>
-        <AppText variant="tiny" color={theme.colors.muted}>{guide.data ? `Versi ${guide.data.version} · baca sebelum memulai` : guide.status === 'error' ? 'Panduan belum dikonfigurasi di server.' : 'Memuat panduan…'}</AppText></View>
-      {guide.data && <TextLink onPress={() => Linking.openURL(guide.data.pdfUrl)}>Lihat</TextLink>}
+        <AppText variant="tiny" color={theme.colors.muted}>{guide.data ? `Versi ${guide.data.version}` : guide.status === 'error' ? 'Panduan belum tersedia di server.' : 'Memuat panduan…'}</AppText></View>
+      {guide.data && <TextLink onPress={() => Linking.openURL(guide.data.pdfUrl)}>Baca</TextLink>}
     </Card>
 
     <SectionHeading>Cara kerjanya</SectionHeading>
@@ -183,7 +182,7 @@ export default function CertificationScreen({ navigation }) {
     </View>)}</Card>
 
     {!result && certification && certification.status !== 'not_certified' && <Card style={{ gap: 8 }}>
-      <AppText variant="tiny" color={theme.colors.muted}>Percobaan terakhir · {formatDate(certification.completedAt, { weekday: false })}{certification.guideVersion ? ` · panduan ${certification.guideVersion}` : ''}</AppText>
+      <AppText variant="tiny" color={theme.colors.muted}>Percobaan terakhir, {formatDate(certification.completedAt, { weekday: false })}{certification.guideVersion ? ` (panduan versi ${certification.guideVersion})` : ''}</AppText>
       <View style={layout.row}><AppText variant="number" color={theme.colors.dark}>Skor {formatNumber(certification.score, 0)}</AppText><Badge tone={certification.status === 'certified' ? 'success' : 'danger'}>{certification.status === 'certified' ? 'Lulus' : 'Belum lulus'}</Badge></View>
       {waiting && <Notice tone="danger" icon="clock" title={`Bisa mencoba lagi ${formatMoment(certification.retryAvailableAt)}`} />}
       {certification.status === 'certified' && currentVersion && !certifiedForCurrent && <Notice tone="warning" icon="refresh-cw" title="Panduan sudah diperbarui" detail={`Ikuti sertifikasi untuk panduan versi ${currentVersion}.`} />}

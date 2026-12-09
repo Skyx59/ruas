@@ -6,8 +6,10 @@ from datetime import timedelta
 ORS_PROFILES = {"driving": "driving-car", "foot": "foot-walking"}
 DEFAULT_ORS_BASE_URL = "https://api.heigit.org/openrouteservice"
 DEFAULT_ORS_GEOCODE_BASE_URL = "https://api.heigit.org/pelias/v1"
-ORS_ALTERNATIVES = {"target_count": 3, "weight_factor": 1.4, "share_factor": 0.6}
-"""Rute alternatif ORS (weight_factor dan share_factor = bawaan ORS; target_count nilai awal usulan)."""
+ORS_ALTERNATIVES = {"target_count": 3, "weight_factor": 1.8, "share_factor": 0.8}
+"""Nilai awal usulan untuk rute alternatif ORS. Bawaan ORS (weight_factor 1,4, share_factor 0,6) sering hanya
+memberi satu rute untuk perjalanan pendek di kota, jadi alternatif boleh sampai 1,8 kali lebih lama dan
+berbagi hingga 80% jalur dengan rute utama."""
 ROUTE_CACHE_TTL = timedelta(minutes=5)
 """Respons ORS di-cache beberapa menit."""
 PLACE_SEARCH_COUNTRY = "IDN"
@@ -25,6 +27,10 @@ CLOSURE_SEVERITY = "high"
 CLOSURE_TYPE = "obstacle"
 CLOSURE_AVOID_RADIUS_METERS = 30
 """Nilai awal usulan: radius poligon yang dihindari di sekitar obstacle high."""
+HAZARD_AVOID_RADIUS_METERS = 80
+"""Nilai awal usulan: radius poligon di sekitar kejadian di jalur saat mencari rute yang menghindarinya."""
+SAME_ROUTE_TOLERANCE = 0.02
+"""Nilai awal usulan: dua rute dianggap sama bila jarak dan waktu tempuhnya berbeda kurang dari 2%."""
 CORRIDOR_MARGIN_METERS = 2_000
 """Area pencarian kejadian penutup jalan di sekitar asal-tujuan."""
 

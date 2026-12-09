@@ -16,6 +16,7 @@ from .constants import (
 from .ors import RouteGeometry
 
 TYPE_LABELS = {"flood": "banjir", "traffic": "kemacetan", "obstacle": "hambatan"}
+SEVERITY_LABELS = {"low": "ringan", "medium": "sedang", "high": "berat"}
 STATUS_LABELS = {"unconfirmed": "belum terkonfirmasi", "confirmed": "terkonfirmasi", "verified": "terverifikasi",
                  "disputed": "diperdebatkan", "petabencana": "laporan PetaBencana"}
 

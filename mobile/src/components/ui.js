@@ -5,11 +5,14 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
 import Logo from './Logo';
 import { usePop, useShake } from './motion';
 
+/** Ikon Feather. Ikon yang tidak ada di Feather (mobil, pejalan kaki) memakai awalan `mci:`. */
 export function Icon({ name, size = 20, color = theme.colors.primary, style }) {
+  if (name?.startsWith('mci:')) return <MaterialCommunityIcons name={name.slice(4)} size={size} color={color} style={style} />;
   return <Feather name={name} size={size} color={color} style={style} />;
 }
 
@@ -102,7 +105,14 @@ export function TextLink({ children, onPress, color = theme.colors.primary, styl
 }
 
 export function SectionHeading({ children, action, onAction, right }) {
-  return <View style={styles.between}><AppText variant="heading" color={theme.colors.dark}>{children}</AppText>{right}{action && <TextLink onPress={onAction}>{action}</TextLink>}</View>;
+  return <View style={styles.between}>
+    <AppText variant="heading" color={theme.colors.dark}>{children}</AppText>
+    {right}
+    {action && <Pressable accessibilityRole="button" accessibilityLabel={action} onPress={onAction} hitSlop={10} style={styles.sectionAction}>
+      <AppText variant="caption" color={theme.colors.primary} style={{ fontFamily: theme.fonts.medium }}>{action}</AppText>
+      <Icon name="chevron-right" size={16} color={theme.colors.primary} />
+    </Pressable>}
+  </View>;
 }
 
 export function Field({ label, error, password = false, icon, style, inputStyle, hint, ...props }) {
@@ -124,10 +134,11 @@ export function Chips({ options, value, onChange, tone = 'primary', scroll = fal
   const palettes = {
     primary: [theme.colors.primary, theme.colors.surface, theme.colors.primary],
     warning: [theme.colors.warningSoft, '#85590F', theme.colors.yellow],
-    // Keparahan bertingkat: ringan kuning, sedang oranye, berat merah (latar, teks ≥ 4,5:1, garis).
-    low: ['#FFF4D6', '#85590F', '#F4C45C'],
-    medium: ['#FFF0DB', '#9A4A07', '#E07B1F'],
-    high: [theme.colors.dangerSoft, '#B93A4A', theme.colors.danger],
+    // Keparahan bertingkat seperti lampu lalu lintas: ringan hijau, sedang kuning, berat merah
+    // (latar, teks dengan kontras ≥ 4,5:1, garis).
+    low: [theme.colors.successSoft, theme.colors.success, '#4CAF7A'],
+    medium: [theme.colors.warningSoft, theme.colors.warningText, theme.colors.yellow],
+    high: [theme.colors.dangerSoft, theme.colors.dangerText, theme.colors.danger],
   };
   const items = options.map(option => {
     const key = typeof option === 'string' ? option : option.value;
@@ -150,8 +161,8 @@ export function Segmented({ options, value, onChange }) {
   return <View style={styles.segmented}>{options.map(option => {
     const selected = option.value === value;
     return <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => onChange(option.value)} style={[styles.segment, selected && styles.segmentSelected]}>
-      {option.icon && <Icon name={option.icon} size={16} color={selected ? theme.colors.primary : theme.colors.muted} />}
-      <AppText variant="tinyStrong" color={selected ? theme.colors.primary : theme.colors.muted}>{option.label}</AppText>
+      {option.icon && <Icon name={option.icon} size={17} color={selected ? theme.colors.surface : theme.colors.muted} />}
+      <AppText variant="tinyStrong" color={selected ? theme.colors.surface : theme.colors.text}>{option.label}</AppText>
     </Pressable>;
   })}</View>;
 }
@@ -272,7 +283,7 @@ const styles = StyleSheet.create({
   backButton: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
   iconButton: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 9, right: 10, width: 7, height: 7, borderRadius: 4, backgroundColor: theme.colors.danger },
-  card: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 16, padding: 14, gap: 10, boxShadow: '0px 3px 11px rgba(23,46,98,0.05)' },
+  card: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, padding: 14, gap: 10 },
   gradient: { padding: 16, borderRadius: 18, overflow: 'hidden' },
   button: { minHeight: 48, borderRadius: 13, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
   buttonOutline: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
@@ -286,9 +297,10 @@ const styles = StyleSheet.create({
   chipScroll: { flexGrow: 0, flexShrink: 0 },
   chipScrollContent: { alignItems: 'center', paddingRight: 16 },
   chip: { minHeight: 38, borderRadius: 19, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  segmented: { flexDirection: 'row', flex: 1, padding: 4, borderRadius: 13, backgroundColor: theme.colors.soft },
+  segmented: { flexDirection: 'row', flex: 1, padding: 3, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
   segment: { flex: 1, minHeight: 38, borderRadius: 10, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  segmentSelected: { backgroundColor: theme.colors.surface, boxShadow: '0px 1px 4px rgba(23,46,98,0.08)' },
+  segmentSelected: { backgroundColor: theme.colors.primary },
+  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, alignSelf: 'flex-start' },
   badgeWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   notice: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 13, alignItems: 'flex-start' },

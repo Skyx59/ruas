@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { AppText, Button, Card, Feedback, Header, Icon, InfoRow, Notice, Screen, TextLink, layout } from '../components/ui';
+import { AppText, Button, Card, Feedback, Header, Icon, InfoRow, Notice, Screen, layout } from '../components/ui';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { ruas } from '../services';
@@ -71,12 +71,14 @@ export default function PaymentScreen({ route, navigation }) {
 
   return <Screen footer={<>
     <Feedback message={check.message || renew.message} neutral={Boolean(check.message)} />
-    {expired ? <Button title="Buat kode QR baru" busy={renew.busy} onPress={newCode} />
-      : <Button title="Saya sudah membayar" busy={check.busy} onPress={manualCheck} />}
-    <TextLink color={theme.colors.danger} style={{ alignSelf: 'center', padding: 6 }} onPress={() => navigation.goBack()}>Batalkan</TextLink>
+    <View style={layout.row}>
+      <Button title="Batalkan" variant="outline" style={layout.flex} onPress={() => navigation.goBack()} />
+      {expired ? <Button title="Buat kode baru" busy={renew.busy} style={layout.flex} onPress={newCode} />
+        : <Button title="Sudah bayar" busy={check.busy} style={layout.flex} onPress={manualCheck} />}
+    </View>
   </>}>
     <Header navigation={navigation} title="Pembayaran" subtitle="RUAS Plus" />
-    {checkout.provider === MOCK_PROVIDER && <Notice tone="warning" icon="alert-triangle" title="Mode uji coba. Tidak ada pembayaran sungguhan." />}
+    {checkout.provider === MOCK_PROVIDER && <Notice tone="warning" icon="alert-triangle" title="Mode uji coba" detail="Tidak ada uang yang ditarik. Pembayaran disimulasikan oleh tim RUAS." />}
     <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 18 }}>
       <View style={[layout.between, { alignSelf: 'stretch' }]}><AppText variant="heading" style={{ letterSpacing: 2 }}>QRIS</AppText><AppText variant="tiny" color={theme.colors.muted}>RUAS</AppText></View>
       <View style={{ opacity: expired ? 0.2 : 1 }}><QRCode value={checkout.qrPayload} size={190} color={theme.colors.dark} backgroundColor={theme.colors.surface} /></View>
@@ -85,10 +87,11 @@ export default function PaymentScreen({ route, navigation }) {
       <View style={[layout.row, { gap: 5 }]}><Icon name="clock" size={14} color={expired ? theme.colors.danger : theme.colors.warning} /><AppText variant="tinyStrong" color={expired ? theme.colors.danger : theme.colors.warning}>{expired ? 'Kode QR kedaluwarsa' : `Berlaku ${remaining.label}`}</AppText></View>
     </Card>
     <Card style={{ gap: 2, paddingVertical: 6 }}>
-      <InfoRow label="Paket" value="RUAS Plus · 30 hari" />
+      <InfoRow label="Paket" value="RUAS Plus, 30 hari" />
+      {checkout.provider === MOCK_PROVIDER && <InfoRow label="ID transaksi"><AppText variant="tiny" selectable numberOfLines={1} style={{ flexShrink: 1, marginLeft: 12 }}>{checkout.transactionId}</AppText></InfoRow>}
       <InfoRow label="Total" value={formatRupiah(checkout.amount)} strong last />
     </Card>
     {status === 'failed' && <Notice tone="danger" icon="x-circle" title="Pembayaran gagal" detail="Buat kode QR baru untuk mencoba lagi." />}
-    <AppText variant="tiny" color={theme.colors.muted}>Plus aktif setelah penyedia pembayaran mengonfirmasi transaksi. Pembayaran yang diterima setelah kode kedaluwarsa tidak mengaktifkan Plus.</AppText>
+    <AppText variant="tiny" color={theme.colors.muted} style={{ textAlign: 'center' }}>Plus aktif otomatis setelah pembayaran dikonfirmasi. Kode QR berlaku 15 menit.</AppText>
   </Screen>;
 }

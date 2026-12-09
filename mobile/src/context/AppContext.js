@@ -134,12 +134,22 @@ export function AppProvider({ children }) {
     return updated;
   }
 
-  /** Server mencabut semua refresh token setelah password diganti, jadi pengguna masuk ulang. */
+  /**
+   * Server mencabut semua refresh token setelah password diganti. Aplikasi langsung masuk lagi dengan
+   * password baru, sehingga rute aktif, perjalanan, dan isian lain tidak hilang. Perangkat lain keluar.
+   */
   async function changePassword(values) {
+    const email = account?.email;
     await ruas.changePassword(values);
-    resetAccountState();
-    setAuthState('signedOut');
-    setSessionNotice('Password berhasil diganti. Masuk lagi dengan password baru.');
+    try {
+      const signedIn = await ruas.login({ email, password: values.newPassword });
+      setAccount(signedIn);
+      refreshProfile().catch(() => {});
+    } catch {
+      resetAccountState();
+      setAuthState('signedOut');
+      setSessionNotice('Password berhasil diganti. Masuk lagi dengan password baru.');
+    }
   }
 
   async function linkTrainTracker(values) {

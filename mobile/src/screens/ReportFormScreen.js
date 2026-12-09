@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useKeyboardState } from 'react-native-keyboard-controller';
-import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, Notice, ProgressBar, Screen, TextLink, layout } from '../components/ui';
+import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, Notice, Screen, TextLink, layout } from '../components/ui';
 import { TypeIcon } from '../components/incidents';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
@@ -99,30 +99,32 @@ function ReportForm({ navigation }) {
   const severityHint = severityLevels.find(level => level.value === severity)?.hint;
   return <Screen footer={<>
     {/* Saat mengetik, baris kuota disembunyikan agar ruang untuk deskripsi lebih lega. */}
-    {signedIn && quota?.limit != null && !keyboardOpen && <View style={{ gap: 6 }}>
-      <View style={layout.between}><AppText variant="tiny" color={theme.colors.muted}>Kuota laporan jam ini</AppText><AppText variant="tinyStrong">{quota.remaining} dari {quota.limit} tersisa</AppText></View>
-      <ProgressBar value={quota.remaining} max={quota.limit} />
-      {exhausted && quota.resetsAt && <AppText variant="tiny" color={theme.colors.danger}>Kuota terisi lagi pukul {formatTime(quota.resetsAt)}.</AppText>}
-    </View>}
+    {signedIn && quota?.limit != null && !keyboardOpen && (exhausted
+      ? <AppText variant="caption" color={theme.colors.dangerText} style={{ textAlign: 'center' }}>Anda sudah mengirim {quota.limit} laporan dalam satu jam terakhir.{quota.resetsAt ? ` Bisa melapor lagi pukul ${formatTime(quota.resetsAt)}.` : ''}</AppText>
+      : <AppText variant="caption" color={theme.colors.muted} style={{ textAlign: 'center' }}>Anda bisa mengirim <AppText variant="caption" color={theme.colors.text} style={{ fontFamily: theme.fonts.semibold }}>{quota.remaining} laporan</AppText> lagi dalam satu jam ini.</AppText>)}
     <Feedback message={action.message} />
     <Feedback message={sent} success />
     {signedIn ? <Button title="Kirim laporan" onPress={submit} busy={action.busy} disabled={exhausted} />
       : <Button title="Masuk untuk mengirim laporan" onPress={() => navigation.navigate('Login')} />}
   </>}>
-    <Header title="Lapor Kondisi Jalan" subtitle="Bantu warga lain memilih rute yang aman" />
+    <Header title="Lapor Kondisi Jalan" subtitle="Bantu warga lain memilih jalan yang aman" />
 
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 54, height: 54, borderRadius: 12, backgroundColor: theme.colors.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="map-pin" size={24} color={theme.colors.danger} /></View>
-      <View style={[layout.flex, { gap: 2 }]}>
-        <AppText variant="tiny" color={theme.colors.muted}>Lokasi kejadian</AppText>
-        <AppText variant="label" numberOfLines={2}>{reportLocation?.label || 'Belum dipilih'}</AppText>
-        {reportLocation?.accuracy != null ? <AppText variant="tiny" color={theme.colors.success}>Akurasi GPS {reportLocation.accuracy} m</AppText>
-          : <TextLink onPress={() => gps.run(getDeviceLocation, setReportLocation)}>{gps.busy ? 'Mencari…' : 'Gunakan GPS'}</TextLink>}
-      </View>
-      <TextLink onPress={() => navigation.navigate('PilihLokasi', { selection: 'report' })}>{reportLocation ? 'Ubah' : 'Pilih di peta'}</TextLink>
-    </Card>
-    <Feedback message={gps.message || errors.location} />
-    <AppText variant="tiny" color={theme.colors.muted}>Laporan hanya untuk kejadian yang Anda lihat langsung{rules.data ? `, dalam ${formatDistance(rules.data.radiusMeters)} dari posisi Anda` : ''}. Posisi GPS diperiksa saat mengirim dan tidak disimpan.</AppText>
+    <View style={layout.group}>
+      <AppText variant="heading">Lokasi</AppText>
+      <Pressable accessibilityRole="button" accessibilityLabel="Ubah lokasi kejadian" onPress={() => navigation.navigate('PilihLokasi', { selection: 'report' })}>
+        <Card style={[layout.row, { paddingVertical: 12 }]}>
+          <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: theme.colors.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="map-pin" size={18} color={theme.colors.primary} /></View>
+          <View style={[layout.flex, { gap: 2 }]}>
+            <AppText variant="label" numberOfLines={2}>{reportLocation?.label || (gps.busy ? 'Mencari lokasi…' : 'Pilih lokasi kejadian')}</AppText>
+            {reportLocation?.accuracy != null && <AppText variant="tiny" color={theme.colors.muted}>Akurasi GPS {reportLocation.accuracy} m</AppText>}
+          </View>
+          <AppText variant="caption" color={theme.colors.primary} style={{ fontFamily: theme.fonts.medium }}>Ubah</AppText>
+        </Card>
+      </Pressable>
+      {!reportLocation && <TextLink onPress={() => gps.run(getDeviceLocation, setReportLocation)}>{gps.busy ? 'Mencari…' : 'Pakai lokasi saya'}</TextLink>}
+      <Feedback message={gps.message || errors.location} />
+      <AppText variant="tiny" color={theme.colors.muted}>Laporkan kejadian yang Anda lihat langsung{rules.data ? `, paling jauh ${formatDistance(rules.data.radiusMeters)} dari posisi Anda` : ''}.</AppText>
+    </View>
 
     <View style={layout.group}>
       <AppText variant="heading">Jenis kejadian</AppText>
@@ -137,8 +139,8 @@ function ReportForm({ navigation }) {
 
     <View style={layout.group}>
       <AppText variant="heading">Tingkat keparahan</AppText>
-      <Chips options={severityLevels} value={severity} onChange={setSeverity} tone="warning" />
-      <AppText variant="tiny" color={theme.colors.muted}>{severityHint}</AppText>
+      <Chips options={severityLevels} value={severity} onChange={setSeverity} />
+      <AppText variant="caption" color={theme.colors.muted} numberOfLines={1}>{severityHint}</AppText>
     </View>
 
     <View style={layout.group}>
@@ -147,22 +149,22 @@ function ReportForm({ navigation }) {
     </View>
 
     <View style={layout.group}>
-      <View style={layout.between}><AppText variant="heading">Foto</AppText><AppText variant="tiny" color={theme.colors.muted}>Opsional</AppText></View>
+      <AppText variant="heading">Foto <AppText variant="caption" color={theme.colors.muted}>(opsional)</AppText></AppText>
       {photo ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}>
         <Image source={{ uri: photo.uri }} accessibilityLabel="Pratinjau foto kejadian" style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: theme.colors.background }} />
-        <View style={[layout.flex, { gap: 2 }]}><AppText variant="label">Foto siap dikirim</AppText><AppText variant="tiny" color={theme.colors.muted}>JPG {Math.ceil(photo.bytes / 1024)} KB · dikompres di ponsel</AppText></View>
+        <AppText variant="label" style={layout.flex}>Foto terlampir</AppText>
         <TextLink color={theme.colors.danger} onPress={() => setPhoto(null)}>Hapus</TextLink>
       </View>
         : <Pressable accessibilityRole="button" accessibilityLabel="Tambah satu foto kejadian" disabled={photoAction.busy} onPress={() => photoAction.run(pickPhoto)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}>
-          <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={20} color={theme.colors.muted} /></View>
-          <View style={layout.flex}><AppText variant="label">{photoAction.busy ? 'Mengompres foto…' : 'Tambah 1 foto'}</AppText><AppText variant="tiny" color={theme.colors.muted}>JPG maks. 500 KB, dikompres otomatis. Hindari wajah dan pelat nomor.</AppText></View>
+          <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={20} color={theme.colors.primary} /></View>
+          <View style={layout.flex}><AppText variant="label">{photoAction.busy ? 'Menyiapkan foto…' : 'Tambah foto'}</AppText><AppText variant="tiny" color={theme.colors.muted}>Hindari wajah dan pelat nomor.</AppText></View>
           <Icon name="plus" size={20} color={theme.colors.primary} />
         </Pressable>}
       <Feedback message={photoAction.message} />
     </View>
 
-    {signedIn && credibility.data && !certified && <Notice icon="award" title="Naikkan bobot laporan Anda" detail="Ikuti Sertifikasi Pelapor di LumiSeal" onPress={() => navigation.navigate('SertifikasiPelapor')} />}
-    {signedIn && credibility.status === 'error' && <Notice tone="warning" icon="alert-circle" title="Kuota dan tingkat pelapor belum bisa dimuat" detail={credibility.error.message} onPress={credibility.reload} />}
+    {signedIn && credibility.data && !certified && <Notice icon="award" title="Ikuti Sertifikasi Pelapor" detail="Laporan dari pelapor tersertifikasi lebih cepat dipercaya." onPress={() => navigation.navigate('SertifikasiPelapor')} />}
+    {signedIn && credibility.status === 'error' && <Notice tone="warning" icon="alert-circle" title="Sisa laporan belum bisa dimuat" detail={credibility.error.message} onPress={credibility.reload} />}
   </Screen>;
 }
