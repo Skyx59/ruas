@@ -7,16 +7,17 @@ RUAS membantu warga memilih perjalanan yang lebih aman berdasarkan kondisi jalan
 
 | Bagian | Isi |
 | --- | --- |
-| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. 377 tes lulus |
-| Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat LumiSeal, di luar STB. Menjawab `503 CONTRACT_UNAVAILABLE` sampai kontrak LumiSeal tersedia. 30 tes lulus |
-| Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). 65 tes Jest lulus |
+| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. Termasuk foto laporan, antrean moderasi, dan `/environment/floods`. 404 tes lulus |
+| Gateway (`backend/gateway/`) | Nginx dengan rate limit per IP asli (`CF-Connecting-IP`): 10 request/detik untuk `/api/`, 12 request/menit untuk `/api/routes/evaluate`. Batas lewat menjawab `429` JSON dengan `Retry-After` |
+| Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat LumiSeal, di luar STB: pengguna menjelaskan materi ke siswa virtual, LumiSeal menilai, dan skor `overall` ≥ 75 berarti lulus. 32 tes lulus |
+| Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). Klien API terpusat di `src/services/ApiService.js`. 86 tes Jest lulus |
 
-Ditunda (P2): foto laporan, `GET /admin/moderation-queue`, dan `GET /environment/floods`. Status mitra: [LumiSeal](docs/integration/lumiseal.md) dan [TrainTracker](docs/integration/traintracker.md).
+Mitra: [LumiSeal](docs/integration/lumiseal.md) dipakai untuk sertifikasi, dan [TrainTracker](docs/integration/traintracker.md) (`/partners/outdoor-profile`) untuk saran jam lari aman. Kelompok TrainTracker memakai Risk API RUAS.
 
 ## Arsitektur
 
 ```text
-Mobile RUAS ── HTTPS ── Cloudflare Tunnel ── STB: Nginx :80 ── core RUAS (FastAPI) ── SQLite (volume)
+Mobile RUAS ── HTTPS ── Cloudflare Tunnel ── STB: Nginx :80 ── core RUAS (FastAPI) ── SQLite + foto (volume)
      │                                                              │
      │                                                              ├── openrouteservice, Open-Meteo, PetaBencana (adapter)
      │                                                              └── QRIS tiruan (adapter penyedia)
@@ -27,7 +28,7 @@ Mobile RUAS ── HTTPS ── Cloudflare Tunnel ── STB: Nginx :80 ── c
 Kelompok mitra ── X-API-Key ── Risk API core (GET /api/road-risks)
 ```
 
-Core adalah monolit modular (Python 3.12, FastAPI, Pydantic v2, SQLite) yang dibuat ringan untuk STB 2 GB: tanpa scheduler, tanpa mesin routing lokal, dan cache di SQLite. Compose membatasi core ke 0,5 CPU dan 256 MiB, serta gateway ke 0,25 CPU dan 64 MiB. Rancangan domain ada di [DDD](docs/ddd/README.md), dan aturannya di [aturan domain](docs/ddd/reporting-and-routing.md).
+Core adalah monolit modular (Python 3.12, FastAPI, Pydantic v2, SQLite) yang dibuat ringan untuk STB 2 GB: tanpa scheduler, tanpa mesin routing lokal, dan cache di SQLite. Compose membatasi core ke 0,5 CPU dan 256 MiB, gateway ke 0,25 CPU dan 64 MiB, serta container tunnel opsional (profil `tunnel`) ke 0,25 CPU dan 128 MiB. Rancangan domain ada di [DDD](docs/ddd/README.md), dan aturannya di [aturan domain](docs/ddd/reporting-and-routing.md).
 
 ## Struktur repository
 
@@ -101,6 +102,7 @@ Daftar tes, hasil, dan hal yang belum diuji ada di [laporan testing](docs/testin
 
 ## Dokumentasi
 
+- [README backend](backend/README.md) (juga `backend/README.pdf`) dan [README layanan integrasi](integration/README.md) (juga `integration/README.txt`).
 - [Kontrak API v1.0.0](docs/api/README.md), termasuk perubahan dari Tugas 2 (verifikasi ADMIN diganti moderasi dan konfirmasi warga).
 - [DDD](docs/ddd/README.md) dan [aturan domain](docs/ddd/reporting-and-routing.md).
 - [Integrasi antarkelompok](docs/integration/README.md): [LumiSeal](docs/integration/lumiseal.md), [TrainTracker](docs/integration/traintracker.md), dan [handoff mobile](docs/integration/mobile-handoff.md).

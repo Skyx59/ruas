@@ -2,7 +2,7 @@
 
 Aplikasi React Native Expo SDK 58 (JavaScript) untuk RUAS v1.0.0. Tampilan mengikuti halaman Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177).
 
-Mobile hanya menampilkan data dari server. ETA, jarak, risiko, status kejadian, tingkat pelapor, dan paket selalu dihitung oleh RUAS. Satu-satunya hitungan di ponsel adalah jarak rata-rata dan pace dari sesi lari TrainTracker, yang dikirim ke RUAS sebagai input penilaian jadwal lari. Tidak ada mode demo dan tidak ada data pengganti saat layanan gagal.
+Mobile hanya menampilkan data dari server. ETA, jarak, risiko, status kejadian, tingkat pelapor, dan paket selalu dihitung oleh RUAS. Jarak rata-rata dan pace untuk penilaian jadwal lari diambil dari ringkasan TrainTracker, dan satu-satunya olahan di ponsel adalah kompresi foto laporan sampai di bawah 500 KB. Tidak ada mode demo dan tidak ada data pengganti saat layanan gagal.
 
 ## Menjalankan
 
@@ -47,7 +47,7 @@ Tab: Home, Peta, Lapor, Rute Saya, Profil.
 
 **Saksi di lokasi.** Laporan dan konfirmasi hanya dikirim dari dekat kejadian. Saat menekan Kirim atau Masih terjadi/Sudah selesai, aplikasi mengambil posisi GPS akurasi tinggi (`getWitnessPosition`), menolak fix yang lebih tua dari 2 menit, lebih buruk dari 100 m, atau berasal dari aplikasi pemalsu lokasi (`mocked` di Android), lalu memeriksa jarak terhadap radius dari `GET /road-reports/rules` (300 m ditambah akurasi). Posisi dikirim ke server untuk diperiksa ulang dan tidak disimpan. Di pemilih lokasi laporan, lingkaran menandai radius dari posisi pengguna. Bila lokasi terakhir jelas di luar radius, kotak konfirmasi menampilkan jaraknya dan tombol Perbarui lokasi.
 
-**Warna** (`ui.js`, `incidents.js`, `ruasAdapter.js`). Jenis kejadian memakai satu warna di ikon, legenda, dan penanda peta: Banjir biru air, Macet merah, Hambatan oranye. Status: Belum terkonfirmasi abu-biru, Terkonfirmasi biru muda, Terverifikasi biru pekat dengan centang, Diperdebatkan kuning, Selesai abu dengan centang, Kedaluwarsa abu dengan ikon jam. Hijau tidak dipakai untuk status kejadian karena di RUAS hijau berarti aman (Risiko rendah, berhasil). Chip keparahan bertingkat (Ringan kuning, Sedang oranye, Berat merah). Tingkat pelapor: Baru abu, Tersertifikasi biru, Terpercaya hijau. Teks badge dijaga kontrasnya minimal 4,5:1.
+**Warna** (`ui.js`, `incidents.js`, `ruasAdapter.js`). Jenis kejadian memakai satu warna di ikon, legenda, dan penanda peta: Banjir biru air, Macet merah, Hambatan oranye. Status (tanpa ikon): Belum terkonfirmasi abu-biru, Terkonfirmasi biru muda, Terverifikasi biru pekat, Diperdebatkan kuning, Selesai abu, Kedaluwarsa abu kecokelatan. Di kartu gradien Detail Kejadian warnanya sama; Terverifikasi diberi garis putih tipis. Hijau tidak dipakai untuk status kejadian karena di RUAS hijau berarti aman (Risiko rendah, berhasil). Chip keparahan bertingkat (Ringan kuning, Sedang oranye, Berat merah). Tingkat pelapor: Baru abu, Tersertifikasi biru, Terpercaya hijau. Teks badge, Notice, dan banner mitra dijaga kontrasnya minimal 4,5:1 (`warningText`, `dangerText` di `theme`).
 
 **Keyboard** ditangani `react-native-keyboard-controller` di `Screen`: isi digulir mengikuti animasi keyboard sehingga field yang aktif (mis. Deskripsi laporan) tetap terlihat di atas keyboard dan footer, dan footer naik bersama keyboard. Saat keyboard terbuka, baris kuota laporan disembunyikan. Pustaka ini modul native (memerlukan `react-native-reanimated`), jadi perilakunya dicek di APK atau development build.
 
@@ -55,19 +55,19 @@ Tab: Home, Peta, Lapor, Rute Saya, Profil.
 | --- | --- | --- |
 | Home | Cuaca saat ini dan 4 jam berikutnya, rute aktif, kejadian dalam 3 km | `GET /environment/weather`, `GET /incidents` |
 | Peta | Kejadian aktif dengan penanda per jenis, filter jenis, badge status, masa berlaku, atribusi openrouteservice dan OpenStreetMap | `GET /incidents` |
-| Pilih lokasi (modal) | Cari tempat dengan saran saat mengetik (mulai 3 huruf, jeda 400 ms, permintaan lama dibatalkan) dan hingga 5 titik pratinjau di peta yang bisa diketuk, cari penuh dengan Enter, ketuk peta, atau GPS. Field langsung fokus bila dibuka dari "Cari tujuan" | `GET /places/autocomplete`, `GET /places/search` (perlu masuk) |
-| Lapor | Lokasi (dalam radius saksi), jenis, keparahan, deskripsi, banner sertifikasi, sisa kuota per jam | `POST /road-reports` (dengan `position`), `GET /road-reports/rules`, `GET /credibility/me` |
+| Pilih lokasi (modal) | Cari tempat dengan saran saat mengetik (mulai 3 huruf, jeda 400 ms, permintaan lama dibatalkan) dan hingga 5 titik pratinjau di peta yang bisa diketuk (daftar hasil bisa digulir; saat keyboard terbuka layar mengecil di atas keyboard dan kartu konfirmasi disembunyikan agar peta tetap terlihat), cari penuh dengan Enter, ketuk peta, atau GPS. Field langsung fokus bila dibuka dari "Cari tujuan" | `GET /places/autocomplete`, `GET /places/search` (perlu masuk) |
+| Lapor | Lokasi (dalam radius saksi), jenis, keparahan, deskripsi, satu foto opsional yang dikompres di ponsel sampai di bawah 500 KB, banner sertifikasi, sisa kuota per jam | `POST /road-reports` (dengan `position`), `POST /road-reports/{id}/photo`, `GET /road-reports/rules`, `GET /credibility/me` |
 | Rekomendasi Rute | Mode, preferensi, jam berangkat, ETA dan risiko terpisah, alasan, waktu pembaruan data, saran jam berangkat (Plus), simpan rute | `POST /routes/evaluate`, `POST /saved-routes` |
 | Detail Kejadian | Jumlah laporan, status, masa berlaku, bobot kedua sisi, laporan warga tanpa identitas pelapor (laporan milik sendiri tampil sebagai "Anda"), konfirmasi "Masih terjadi" atau "Sudah selesai" dari dalam radius saksi (nonaktif untuk pelapor kejadian itu) | `GET /incidents/{id}`, `POST /incidents/{id}/confirmations` (dengan `position`) |
-| Rute Saya | Rute tersimpan, peringatan (Plus), Lari Aman | `GET/DELETE /saved-routes`, `GET /alerts`, TrainTracker |
+| Rute Saya | Rute tersimpan, peringatan (Plus), Lari Aman (jadwal luar ruangan dari TrainTracker) | `GET/DELETE /saved-routes`, `GET /alerts`, TrainTracker `GET /partners/outdoor-profile` |
 | Profil | Nama akun (bisa diubah), tingkat pelapor, progres menuju Terpercaya, paket, riwayat laporan, Ganti Password, menu Moderator untuk ADMIN | `GET /auth/me/profile`, `PATCH /auth/me`, `GET /credibility/me`, `GET /road-reports/mine` |
 | Ganti Password | Password saat ini dan password baru; setelah berhasil semua sesi diakhiri dan pengguna masuk lagi | `POST /auth/me/password` |
 | Login, Registrasi | Email dan password; registrasi juga nama lengkap (1–50 karakter, hanya terlihat oleh pemilik dan admin) dan password 12–128 karakter | `POST /auth/token`, `POST /auth/register` |
-| Sertifikasi Pelapor | Tingkat saat ini, progres menuju Terpercaya (ambang dari server), panduan, percobaan terakhir, mulai sesi LumiSeal | `GET /credibility/me`, `GET /credibility/guide`, layanan integrasi |
+| Sertifikasi Pelapor | Tingkat saat ini, progres menuju Terpercaya (ambang dari server), panduan, percobaan terakhir, lalu obrolan "Ajari Lumi": pelapor menjelaskan panduan kepada murid AI LumiSeal (minimal 2, maksimal 12 penjelasan), dinilai LumiSeal, lulus bila skor minimal 75, beserta masukannya | `GET /credibility/me`, `GET /credibility/guide`, layanan integrasi (`/certifications/sessions`, `/messages`, `/finish`) |
 | Tautkan TrainTracker | Masuk ke akun TrainTracker langsung dari ponsel | TrainTracker `/auth/*` |
 | Detail Jadwal Lari | Titik mulai, jam, jarak rata-rata, pace, risiko per jam, rute melingkar (Plus), keterangan bahwa jadwal diubah di aplikasi TrainTracker | `POST /running/assess` |
 | Paket Plus, Pembayaran QRIS | Paket, checkout QRIS tiruan, hitung mundur, cek status | `GET /plans`, `POST /subscriptions/checkout`, `GET /subscriptions/me` |
-| Antrean Moderasi, Tinjau Kejadian | Kejadian diperdebatkan, laporan beserta pelapornya (nama akun, tingkat, rasio terbantah), hapus laporan spam, blokir akun pelapor, dan keputusan ADMIN; semua aksi wajib beralasan | `GET /incidents?status=disputed`, `GET /incidents/{id}`, `PATCH /incidents/{id}/resolution`, `PATCH /road-reports/{id}/moderation`, `PATCH /admin/users/{id}/status` |
+| Antrean Moderasi, Tinjau Kejadian | Tab "Diperdebatkan" dan "Akun berisiko" (rasio laporan terbantah tinggi, bisa diblokir dengan alasan), laporan beserta pelapornya dan fotonya (nama akun, tingkat, rasio terbantah), hapus laporan spam, blokir akun pelapor, dan keputusan ADMIN; semua aksi wajib beralasan | `GET /admin/moderation-queue`, `GET /incidents/{id}`, `PATCH /incidents/{id}/resolution`, `PATCH /road-reports/{id}/moderation`, `PATCH /admin/users/{id}/status` |
 | Kelola API Key | Daftar, buat (key tampil sekali), cabut dengan alasan | `GET/POST/DELETE /admin/api-keys` |
 
 Setiap layar data punya keadaan memuat, gagal dengan tombol Coba lagi dan kode error, kosong, serta banner kuning bila layanan mitra (LumiSeal lewat layanan integrasi, TrainTracker, penyedia pembayaran) tidak tersedia.
@@ -76,12 +76,14 @@ Setiap layar data punya keadaan memuat, gagal dengan tombol Coba lagi dan kode e
 
 | File | Isi |
 | --- | --- |
+| `src/services/ApiService.js` | Satu pintu ke semua API: `ruas` (microservice sendiri), `integration` (sertifikasi lewat LumiSeal), `trainTracker` (kelompok lain). `src/services/index.js` meneruskan modul ini |
 | `src/services/createApiClient.js` | Client HTTP per layanan: path relatif terhadap base URL, timeout 15 detik, error berbahasa Indonesia dengan kode, `issues`, dan `Retry-After` |
 | `src/services/authSession.js` | Sesi token: refresh token di expo-secure-store, token akses di memori, refresh satu proses dalam satu waktu, ulang request sekali setelah 401 |
 | `src/services/ruasAdapter.js` | API RUAS v1.0.0 dan pemetaan respons ke istilah Indonesia |
-| `src/services/integrationClient.js` | Layanan integrasi sertifikasi; selama kontrak LumiSeal belum ada, layar menampilkan banner `CONTRACT_UNAVAILABLE` |
+| `src/services/integrationClient.js` | Layanan integrasi sertifikasi: mulai sesi, kirim penjelasan, selesaikan. Skor tidak pernah dikirim dari aplikasi |
 | `src/services/trainTrackerClient.js` | TrainTracker: tautkan, putuskan, jadwal dengan cache terakhir |
-| `src/services/trainTrackerAdapter.js` | Pemetaan respons TrainTracker; field yang belum dipastikan ditandai `PERLU DICEK` |
+| `src/services/trainTrackerAdapter.js` | Pemetaan respons TrainTracker (OpenAPI 1.2.0) ke model RUAS |
+| `src/utils/photo.js` | Kompresi foto laporan di ponsel (expo-image-manipulator) sampai di bawah 500 KB |
 
 ### Sesi RUAS
 
@@ -94,16 +96,27 @@ Setiap layar data punya keadaan memuat, gagal dengan tombol Coba lagi dan kode e
 
 Dipanggil langsung dari ponsel dengan token milik pengguna. Password hanya dikirim ke TrainTracker, dan tokennya disimpan di SecureStore serta tidak pernah dikirim ke RUAS. Yang dikirim ke RUAS hanya titik mulai, jam, jarak rata-rata, dan pace.
 
-Sudah dipastikan (4 Desember 2026, dari pesan validasi API): `POST /auth/login` dengan `{email, password}`, `POST /auth/refresh` dan `POST /auth/logout` dengan `{refreshToken}`, `GET /auth/me`, `GET /programs`, `GET /sessions` (perlu token), dan format error `{error: {code, message, details}}`. Dari rancangan: token akses 15 menit, refresh token bergilir, login 10 kali per 15 menit.
+Kontrak dari OpenAPI TrainTracker 1.2.0 (dicek 9 Desember 2026): `POST /auth/login` dengan `{email, password}` mengembalikan `accessToken`, `refreshToken`, dan `expiresIn` (900 detik); `POST /auth/refresh` dan `POST /auth/logout` dengan `{refreshToken}`; login dibatasi 10 kali per 15 menit. Lari Aman memakai `GET /partners/outdoor-profile`, Open Host Service yang dibuat TrainTracker untuk RUAS: jadwal latihan luar ruangan, sesi berikutnya, dan ringkasan lari 30 hari (jarak rata-rata dan pace). Rincian di [docs/integration/traintracker.md](../docs/integration/traintracker.md).
 
-Perlu dicek: bentuk respons login, program, dan sesi belum didokumentasikan. Pemetaan kandidat field ada di `trainTrackerAdapter.js`. Field yang tidak cocok tidak ditebak. Bila jarak atau pace tidak terbaca dari riwayat, pengguna mengisinya sendiri di Detail Jadwal Lari. Bila TrainTracker tidak bisa dihubungi, Rute Saya menampilkan jadwal dari cache terakhir beserta waktunya.
+Hanya sesi lari yang dinilai risikonya; olahraga luar ruangan lain diberi keterangan. Bila ringkasan lari kosong, pengguna mengisi jarak dan pace sendiri di Detail Jadwal Lari. Bila TrainTracker tidak bisa dihubungi, Rute Saya menampilkan jadwal dari cache terakhir beserta waktunya.
 
-Program Lari luar ruangan dinilai risikonya. Program gym, home, atau lari dalam ruangan diberi keterangan latihan dalam ruangan.
+### Sertifikasi lewat LumiSeal
+
+Pelapor mengajari Lumi, murid AI LumiSeal, tentang Panduan Pelaporan RUAS. Layanan integrasi menyimpan transkrip, meneruskan tiap penjelasan ke LumiSeal, lalu meminta penilaian atas transkrip yang tersimpan di server dan meneruskan skor ke core. Aplikasi tidak pernah mengirim skor. Rincian di [docs/integration/lumiseal.md](../docs/integration/lumiseal.md).
+
+## Akun demo
+
+Untuk penilai, gunakan akun data uji yang dibuat operator di server produksi (bukan data pribadi):
+
+| Peran | Email | Password |
+| --- | --- | --- |
+| Pelapor (USER) | _diisi setelah deploy_ | _diisi setelah deploy_ |
+| Moderator (ADMIN) | _diisi setelah deploy_ | _diisi setelah deploy_ |
+
+Akun USER juga bisa dibuat sendiri dari layar Registrasi. Akun ADMIN hanya dibuat lewat CLI di server.
 
 ## Batasan v1.0.0
 
-- Unggah foto laporan belum tersedia karena endpoint foto di server (P2) ditunda. Kartu foto di layar Lapor menjelaskan hal ini.
-- Daftar akun berisiko di Antrean Moderasi menyusul bersama `GET /admin/moderation-queue` (P2).
 - Reset password lewat email tidak ada. Pengguna yang lupa password menghubungi admin, yang meresetnya lewat CLI server setelah memverifikasi identitas. Layar Ganti Password menjelaskan hal ini.
 - RUAS tidak mengubah jadwal TrainTracker. Saran jam ditampilkan sebagai teks, dan pengguna mengubah jadwal di aplikasi TrainTracker.
 - Peta interaktif tersedia di Android dan iOS. Pratinjau web menampilkan daftar kejadian.
@@ -115,4 +128,4 @@ Program Lari luar ruangan dinilai risikonya. Program gym, home, atau lari dalam 
 npm test
 ```
 
-Jest mencakup client HTTP, refresh satu proses, adapter RUAS, validasi dan format, jarak aturan saksi, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, keyboard, SecureStore, dan kamera.
+Jest mencakup client HTTP, refresh satu proses, adapter RUAS (termasuk antrean moderasi), klien sertifikasi, kompresi foto, validasi dan format, jarak aturan saksi, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, keyboard, SecureStore, dan kamera.

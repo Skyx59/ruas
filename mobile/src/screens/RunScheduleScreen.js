@@ -62,7 +62,7 @@ export default function RunScheduleScreen({ route, navigation }) {
   if (!program.assessable) {
     return <Screen>
       <Header navigation={navigation} title={program.name} subtitle="Program TrainTracker" />
-      <Notice icon="home" title="Latihan dalam ruangan" detail={program.indoorNote} />
+      <Notice icon="info" title={`Latihan ${program.sportLabel || ""}`.trim()} detail={program.indoorNote} />
       {program.description && <AppText variant="caption" color={theme.colors.muted}>{program.description}</AppText>}
     </Screen>;
   }
@@ -90,7 +90,7 @@ export default function RunScheduleScreen({ route, navigation }) {
         <Field style={layout.flex} label="Jarak rata-rata (km)" value={distanceKm} onChangeText={setDistanceKm} keyboardType="decimal-pad" error={errors.distance} />
         <Field style={layout.flex} label="Pace (menit:detik per km)" value={pace} onChangeText={setPace} placeholder="6:12" error={errors.pace} />
       </View>
-      <AppText variant="tiny" color={theme.colors.muted}>{fromHistory ? `Dihitung dari ${stats.runs} sesi lari terakhir di TrainTracker.` : 'Riwayat lari TrainTracker belum terbaca. Isi jarak dan pace Anda sendiri.'}</AppText>
+      <AppText variant="tiny" color={theme.colors.muted}>{fromHistory ? `Rata-rata ${stats.runs} sesi lari dalam ${stats.periodDays || 30} hari terakhir di TrainTracker.` : 'Riwayat lari TrainTracker belum terbaca. Isi jarak dan pace Anda sendiri.'}</AppText>
     </Card>
 
     {action.busy && !assessment && <LoadingState message="Menilai risiko jalan di sekitar titik lari…" height={140} />}

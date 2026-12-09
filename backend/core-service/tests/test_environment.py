@@ -205,3 +205,52 @@ def test_without_petabencana_data_floods_are_not_verified(env, make_user):
     created = env.client.post("/api/road-reports", json={"latitude": LAT, "longitude": LON, "description": "Banjir", "incident_type": "flood", "severity": "low",
                                                               "position": {"latitude": LAT, "longitude": LON, "accuracy_meters": 10}}, headers=headers)
     assert created.status_code == 201 and created.json()["incident_status"] == "unconfirmed"
+
+
+# --- GET /environment/floods (P2) -------------------------------------------------------------
+
+FLOODS = "/api/environment/floods"
+
+
+def flood_payload(*features):
+    return {"statusCode": 200, "result": {"type": "FeatureCollection", "features": list(features)}}
+
+
+def test_floods_lists_recent_reports_nearest_first(env):
+    now = datetime.now(UTC)
+    env.floods.payload = flood_payload(
+        flood_feature("jauh", LAT + 0.009, LON, now - timedelta(hours=1)),        # ~1 km
+        flood_feature("dekat", LAT + 0.001, LON, now - timedelta(minutes=30), depth=25),  # ~110 m
+        flood_feature("lama", LAT, LON, now - timedelta(hours=7)),                # older than 6 hours
+        flood_feature("luar", LAT + 0.05, LON, now - timedelta(minutes=5)),       # ~5.5 km
+    )
+    response = env.client.get(FLOODS, params={"lat": LAT, "lon": LON})
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["id"] for item in body["items"]] == ["dekat", "jauh"]
+    assert body["items"][0]["flood_depth_cm"] == 25
+    assert 100 < body["items"][0]["distance_meters"] < 120
+    assert body["radius_meters"] == 2000 and body["source"] == "PetaBencana" and body["stale"] is False
+
+
+def test_floods_radius_is_respected_and_validated(env):
+    now = datetime.now(UTC)
+    env.floods.payload = flood_payload(flood_feature("jauh", LAT + 0.009, LON, now - timedelta(hours=1)))
+    assert env.client.get(FLOODS, params={"lat": LAT, "lon": LON, "radius": 500}).json()["items"] == []
+    for params in ({"lat": LAT, "lon": LON, "radius": 0}, {"lat": LAT, "lon": LON, "radius": 20001}, {"lat": 91, "lon": LON}, {"lon": LON}):
+        assert env.client.get(FLOODS, params=params).status_code == 422
+
+
+def test_floods_serve_cache_when_source_fails_and_503_without_cache(env, settings):
+    env.floods.fail = True
+    assert env.client.get(FLOODS, params={"lat": LAT, "lon": LON}).status_code == 503
+    env.floods.fail = False
+    env.floods.payload = flood_payload(flood_feature("a", LAT, LON, datetime.now(UTC) - timedelta(minutes=10)))
+    with connection_to(settings.db_path) as connection:
+        connection.execute("DELETE FROM source_fetches")
+    assert env.client.get(FLOODS, params={"lat": LAT, "lon": LON}).json()["stale"] is False
+    with connection_to(settings.db_path) as connection:
+        connection.execute("UPDATE source_fetches SET last_attempt_at = ?", ((datetime.now(UTC) - timedelta(minutes=20)).isoformat(),))
+    env.floods.fail = True
+    body = env.client.get(FLOODS, params={"lat": LAT, "lon": LON}).json()
+    assert body["stale"] is True and [item["id"] for item in body["items"]] == ["a"]

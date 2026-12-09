@@ -18,7 +18,7 @@ export function TypeIcon({ type, size = 44 }) {
 }
 
 export function StatusBadge({ incident }) {
-  return <Badge tone={incident.statusTone} icon={incident.statusIcon}>{incident.statusLabel}</Badge>;
+  return <Badge tone={incident.statusTone}>{incident.statusLabel}</Badge>;
 }
 
 /** Kartu kejadian di Home "Sekitar Anda". */

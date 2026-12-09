@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from .constants import MESSAGE_MAX_LENGTH
 
 
 class HealthResponse(BaseModel):
@@ -19,22 +21,47 @@ class Certification(BaseModel):
     tier: str
 
 
+class TeachingMessage(BaseModel):
+    id: str
+    sender: Literal["user", "student"] = Field(description="user = the reporter, student = Lumi (LumiSeal)")
+    text: str
+    created_at: datetime
+    reply_type: str | None = None
+
+
 class CertificationSession(BaseModel):
     session_id: str
-    session_url: str = Field(description="Open this link to take the LumiSeal session")
     guide_version: str
+    status: Literal["active", "completed"]
+    topic: str
+    objectives: str
+    messages: list[TeachingMessage]
+    explanations: int = Field(description="Explanations sent by the reporter so far")
+    max_explanations: int
+    min_explanations_to_finish: int
     created_at: datetime
 
 
-class SessionStatus(BaseModel):
-    session_id: str
-    status: Literal["pending", "completed", "cancelled"]
-    guide_version: str
-    session_url: str
-    certification: Certification | None = Field(description="Set once the result is recorded by RUAS core")
+class MessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MESSAGE_MAX_LENGTH)]
 
 
-class WebhookAck(BaseModel):
-    session_id: str
-    status: Literal["pending", "completed", "cancelled"]
-    certification: Certification | None
+class Feedback(BaseModel):
+    """LumiSeal's assessment, shown to the reporter. Only `overall` is sent to the core."""
+
+    overall: float
+    conceptual_accuracy: float | None
+    completeness: float | None
+    clarity: float | None
+    use_of_examples: float | None
+    misconceptions: list[str]
+    concepts_to_improve: list[str]
+    recommendations: list[str]
+
+
+class FinishResult(BaseModel):
+    session: CertificationSession
+    certification: Certification
+    feedback: Feedback

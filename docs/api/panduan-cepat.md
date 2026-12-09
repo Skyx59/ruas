@@ -42,6 +42,12 @@ curl "https://antislop.stei.fun/api/incidents?lat=-6.9147&lon=107.6098&radius=50
 # 8. Detail 1 kejadian beserta laporan-laporannya
 curl "https://antislop.stei.fun/api/incidents/<INCIDENT_ID>"
 
+# 8b. Laporan banjir PetaBencana 6 jam terakhir di sekitar titik (radius bawaan 2000 m)
+curl "https://antislop.stei.fun/api/environment/floods?lat=-6.9147&lon=107.6098&radius=5000"
+
+# 8c. Foto laporan (JPEG), selama kejadiannya masih aktif
+curl -o foto.jpg "https://antislop.stei.fun/api/road-reports/<REPORT_ID>/photo"
+
 # 9. Rekomendasi rute dengan penilaian risiko (preference: fastest | balanced | safest; mode: driving | foot)
 curl -X POST -H "Content-Type: application/json" \
   -d '{"origin":{"latitude":-6.9147,"longitude":107.6098},"destination":{"latitude":-6.9026,"longitude":107.6188},"mode":"driving","preference":"safest"}' \
@@ -104,6 +110,10 @@ curl -X POST -H "Content-Type: application/json" \
 curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <TOKEN>" \
   -d '{"latitude":-6.9147,"longitude":107.6098,"incident_type":"flood","severity":"medium","description":"Genangan setinggi mata kaki","location_label":"Jl. Asia Afrika","position":{"latitude":-6.9149,"longitude":107.6099,"accuracy_meters":12}}' \
   "https://antislop.stei.fun/api/road-reports"
+
+# 18b. Lampirkan foto ke laporan sendiri (1 JPEG, maks. 500 KB)
+curl -X POST -H "Authorization: Bearer <TOKEN>" -F "photo=@foto.jpg;type=image/jpeg" \
+  "https://antislop.stei.fun/api/road-reports/<REPORT_ID>/photo"
 
 # 19. Riwayat laporan milik sendiri
 curl -H "Authorization: Bearer <TOKEN>" "https://antislop.stei.fun/api/road-reports/mine"
@@ -189,6 +199,9 @@ Kuota harian: Mitra 1.000, Bisnis 50.000 request. Direset tengah malam WIB. Lewa
 Setiap aksi ADMIN wajib menyertakan `reason` (5–500 karakter).
 
 ```sh
+# 33b. Antrean moderasi: kejadian disputed dan akun berisiko
+curl -H "Authorization: Bearer <TOKEN_ADMIN>" "https://antislop.stei.fun/api/admin/moderation-queue"
+
 # 34. Buat API key (kind: mitra | bisnis | integrasi). Nilai api_key hanya tampil SEKALI
 curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <TOKEN_ADMIN>" \
   -d '{"name":"Kelompok 5","kind":"mitra","reason":"Akses Risk API untuk tugas integrasi"}' \
@@ -233,6 +246,22 @@ curl -X POST -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BOD
   "https://antislop.stei.fun/api/payments/webhook"
 ```
 
+## I. Sertifikasi lewat layanan integrasi (token RUAS yang sama)
+
+```sh
+# 42. Buka sesi; respons memuat id sesi dan pertanyaan pembuka murid AI LumiSeal
+curl -X POST -H "Authorization: Bearer <TOKEN>" "https://antislop-int.stei.fun/api/certifications/sessions"
+
+# 43. Kirim penjelasan (1–1.000 karakter); respons memuat pertanyaan lanjutan
+curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <TOKEN>" \
+  -d '{"text":"Laporan yang baik dikirim dari lokasi kejadian, dengan jenis dan tingkat keparahan yang sesuai."}' \
+  "https://antislop-int.stei.fun/api/certifications/sessions/<SESSION_ID>/messages"
+
+# 44. Selesai (minimal 2 penjelasan): LumiSeal menilai, lulus bila skor overall minimal 75
+curl -X POST -H "Authorization: Bearer <TOKEN>" \
+  "https://antislop-int.stei.fun/api/certifications/sessions/<SESSION_ID>/finish"
+```
+
 ---
 
 ## Kode respons yang sering muncul
@@ -245,7 +274,8 @@ curl -X POST -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BOD
 | `404` | Data tidak ditemukan |
 | `409` | Bentrok, misalnya email sudah terdaftar atau kejadian sudah tidak aktif |
 | `422` | Isi request tidak valid. Lihat `error.issues` untuk field yang salah |
-| `429` | Terlalu sering. Tunggu sesuai header `Retry-After` (detik) |
+| `413` / `415` | Foto terlalu besar (> 500 KB) atau bukan JPEG |
+| `429` | Terlalu sering (batas akun atau batas gateway per IP). Tunggu sesuai header `Retry-After` (detik) |
 | `503` | Layanan pihak ketiga belum tersedia (`CONTRACT_UNAVAILABLE`) |
 
 Semua error berbentuk:

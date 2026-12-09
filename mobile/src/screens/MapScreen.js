@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, IconButton, Screen, TextLink, layout } from '../components/ui';
 import { ErrorState, LoadingState } from '../components/states';
 import { IncidentSheet, typeVisuals } from '../components/incidents';
@@ -43,6 +44,7 @@ function LocationPicker({ navigation, route }) {
   const search = useAction();
   const gps = useAction();
   const rules = useWitnessRules();
+  const keyboardOpen = useKeyboardState(state => state.isVisible);
   // Lingkaran batas lokasi laporan: radius saksi dari posisi pengguna (bila keduanya diketahui).
   const witnessArea = selection === 'report' && deviceLocation?.coordinate && rules.data?.radiusMeters
     ? { center: deviceLocation.coordinate, radius: rules.data.radiusMeters } : null;
@@ -107,9 +109,14 @@ function LocationPicker({ navigation, route }) {
       {!signedIn && <AppText variant="tiny" color={theme.colors.muted}>Pencarian tempat memerlukan akun RUAS. Anda tetap bisa mengetuk peta atau memakai GPS.</AppText>}
       {(search.busy || suggesting) && <AppText variant="caption" color={theme.colors.muted}>Mencari tempat…</AppText>}
       <Feedback message={search.message} neutral={!search.busy && results?.length === 0} />
-      {results?.length > 0 && <Card style={{ padding: 6, gap: 0, maxHeight: 190 }}>{results.slice(0, 5).map((place, index) => <Pressable key={`${place.label}-${index}`} accessibilityRole="button" onPress={() => { pick(place); setResults(null); }} style={[layout.row, { padding: 10 }]}>
-        <Icon name="map-pin" size={16} color={theme.colors.muted} /><AppText variant="caption" numberOfLines={2} style={layout.flex}>{place.label}</AppText>
-      </Pressable>)}</Card>}
+      {/* Daftar hasil bisa digulir; tingginya sekitar 3,5 baris agar terlihat ada hasil lain di bawah. */}
+      {results?.length > 0 && <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+        <ScrollView style={{ maxHeight: 176 }} contentContainerStyle={{ padding: 6 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          {results.slice(0, 5).map((place, index) => <Pressable key={`${place.label}-${index}`} accessibilityRole="button" onPress={() => { pick(place); setResults(null); }} style={[layout.row, { padding: 10 }]}>
+            <Icon name="map-pin" size={16} color={theme.colors.muted} /><AppText variant="caption" numberOfLines={2} style={layout.flex}>{place.label}</AppText>
+          </Pressable>)}
+        </ScrollView>
+      </Card>}
     </>}
     {selection === 'report' && <AppText variant="tiny" color={theme.colors.muted}>
       {witnessArea ? `Lingkaran menandai ${formatDistance(witnessArea.radius)} dari posisi Anda: laporan hanya untuk kejadian yang Anda lihat langsung.` : 'Laporan hanya untuk kejadian di dekat Anda. Posisi GPS diperiksa saat laporan dikirim.'}
@@ -119,12 +126,13 @@ function LocationPicker({ navigation, route }) {
       <LiveMap height="100%" points={selection === 'origin' || selection === 'destination' ? [trip.origin, trip.destination].filter(item => item !== initial) : []} selectedPoint={point} onPick={pick}
         previews={results?.slice(0, 5) || []} onPickPreview={place => { pick(place); setResults(null); }} circle={witnessArea} />
     </View>
-    <Card style={{ gap: 10, padding: 12 }}>
+    {/* Saat mengetik, kartu konfirmasi disembunyikan agar peta dan titik pratinjau terlihat di atas keyboard. */}
+    {!keyboardOpen && <Card style={{ gap: 10, padding: 12 }}>
       <View style={layout.between}><AppText variant="label" style={layout.flex} numberOfLines={2}>{point?.label || 'Belum ada lokasi dipilih'}</AppText>
         <TextLink onPress={() => gps.run(getDeviceLocation, pick)}>{gps.busy ? 'Mencari…' : 'Gunakan GPS'}</TextLink></View>
       <Feedback message={gps.message} />
       <Button title="Gunakan lokasi ini" disabled={!isCoordinate(point?.coordinate)} onPress={confirm} />
-    </Card>
+    </Card>}
   </Screen>;
 }
 

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { ActivityIndicator, Animated, Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
@@ -44,7 +44,11 @@ export function Screen({ children, contentStyle, scroll = true, footer, refreshC
   const content = scroll
     ? <KeyboardAwareScrollView bottomOffset={footer ? footerHeight + 12 : 24} refreshControl={refreshControl} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</KeyboardAwareScrollView>
-    : <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>;
+    // Layar tanpa gulir (peta, pemilih lokasi) mengecil di atas keyboard, sehingga isi bagian bawah
+    // seperti peta tetap terlihat saat mengetik. Tinggi keyboard dihitung relatif ke posisi view ini.
+    : <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.flex}>
+      <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>
+    </KeyboardAvoidingView>;
   return <SafeAreaView edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={styles.screen}>
     <View style={styles.flex}>{content}</View>
     {footer && <KeyboardStickyView offset={{ closed: 0, opened: footerGap }}>
@@ -158,9 +162,10 @@ const badgePalette = {
   primarySolid: [theme.colors.primary, theme.colors.surface],
   neutral: ['#E8EEF8', '#4A5B78'],
   success: [theme.colors.successSoft, theme.colors.success],
-  warning: [theme.colors.warningSoft, '#85590F'],
-  danger: [theme.colors.dangerSoft, '#B93A4A'],
+  warning: [theme.colors.warningSoft, theme.colors.warningText],
+  danger: [theme.colors.dangerSoft, theme.colors.dangerText],
   muted: ['#EEF1F6', '#56667D'],
+  aged: ['#F3EEE8', '#6E5B47'],
   plus: [theme.colors.yellow, theme.colors.dark],
   light: ['rgba(255,255,255,0.92)', theme.colors.primary],
 };
@@ -175,7 +180,7 @@ export function Badge({ children, tone = 'primary', icon, style }) {
 }
 
 export function Notice({ title, detail, icon = 'info', tone = 'primary', onPress, trailing }) {
-  const palette = { primary: [theme.colors.soft, theme.colors.primary], warning: [theme.colors.warningSoft, theme.colors.warning], danger: [theme.colors.dangerSoft, theme.colors.danger], success: [theme.colors.successSoft, theme.colors.success] }[tone];
+  const palette = { primary: [theme.colors.soft, theme.colors.primary], warning: [theme.colors.warningSoft, theme.colors.warningText], danger: [theme.colors.dangerSoft, theme.colors.dangerText], success: [theme.colors.successSoft, theme.colors.success] }[tone];
   const content = <View style={[styles.notice, { backgroundColor: palette[0] }]}>
     <Icon name={icon} size={18} color={palette[1]} style={{ marginTop: 1 }} />
     <View style={styles.flex}>

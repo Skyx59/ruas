@@ -8,11 +8,9 @@ services:
     mem_limit: 128m
     environment:
       INTEGRATION_LOG_LEVEL: "${INTEGRATION_LOG_LEVEL:-INFO}"
-      INTEGRATION_PUBLIC_URL: "${INTEGRATION_PUBLIC_URL:-}"
       RUAS_CORE_BASE_URL: "${RUAS_CORE_BASE_URL:-}"
       RUAS_INTEGRATION_API_KEY: "${RUAS_INTEGRATION_API_KEY:-}"
       LUMISEAL_BASE_URL: "${LUMISEAL_BASE_URL:-}"
-      LUMISEAL_API_KEY: "${LUMISEAL_API_KEY:-}"
     ports:
       # Hanya localhost; akses publik lewat Cloudflare Tunnel atau reverse proxy HTTPS.
       - "127.0.0.1:${INTEGRATION_PORT:-8100}:8000"

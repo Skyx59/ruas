@@ -224,6 +224,11 @@ def _migrate_road_conditions(connection: sqlite3.Connection) -> None:
         connection.execute(
             "ALTER TABLE road_reports ADD COLUMN incident_id TEXT REFERENCES incidents(id) ON DELETE SET NULL"
         )
+    # P2: foto laporan disimpan di volume terpisah; database hanya mencatat ukuran dan waktunya.
+    if "photo_bytes" not in columns:
+        connection.execute("ALTER TABLE road_reports ADD COLUMN photo_bytes INTEGER CHECK (photo_bytes > 0)")
+    if "photo_uploaded_at" not in columns:
+        connection.execute("ALTER TABLE road_reports ADD COLUMN photo_uploaded_at TEXT")
     if "moderation_status" not in columns:
         connection.execute(
             "ALTER TABLE road_reports ADD COLUMN moderation_status TEXT NOT NULL DEFAULT 'visible' "

@@ -7,13 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.http import UpstreamError
-from src.lumiseal import LumiSealAdapter, LumiSealSession, SessionResult
+from src.lumiseal import LumiSealAdapter
 from src.main import create_app
 from src.settings import Settings
 
 CORE = "https://core.test/api"
 INTEGRATION_KEY = "ruas_integration_test_key"
-SIGNATURE = "tanda-tangan-uji"
+LUMISEAL = "https://lumiseal.test/api"
 
 
 class FakeCore:
@@ -65,37 +65,33 @@ class FakeCore:
         return [call for call in self.calls if call.url.endswith("/credibility/certifications")]
 
 
-class FakeLumiSeal(LumiSealAdapter):
-    """A LumiSeal stand-in with the contract-dependent parts filled in for tests only."""
+class FakeLumiSeal:
+    """Stands in for the LumiSeal HTTP API (send_json signature), shaped like its OpenAPI 0.3.0."""
 
     def __init__(self):
-        super().__init__("https://lumiseal.test", "lumiseal-test-key", send=None)
-        self.created = []
-        self.results = {}
+        self.calls = []
+        self.overall = 82
+        self.down = False
 
-    def create_session(self, *, reference, guide_version, guide_pdf_url, callback_url):
-        self.ensure_configured()
-        session_id = f"ls-{len(self.created) + 1}"
-        self.created.append(SimpleNamespace(reference=reference, guide_version=guide_version,
-                                            guide_pdf_url=guide_pdf_url, callback_url=callback_url))
-        self.results[session_id] = SessionResult(session_id, "pending")
-        return LumiSealSession(session_id, f"https://lumiseal.test/s/{session_id}")
-
-    def get_session(self, session_id):
-        return self.results[session_id]
-
-    def verify_webhook(self, body, headers):
-        return headers.get("X-Test-Signature") == SIGNATURE
-
-    def parse_webhook(self, body):
-        data = json.loads(body)
-        return SessionResult(data["session_id"], data["status"], data.get("score"), tuple(data.get("misconceptions", [])))
+    def __call__(self, method, url, params=None, body=None, headers=None):
+        self.calls.append(SimpleNamespace(method=method, url=url, body=body))
+        if self.down:
+            raise UpstreamError("TimeoutError")
+        for message in body["messages"]:
+            assert {"id", "sender", "text", "createdAt"} <= set(message), message
+        if url.endswith("/student/reply"):
+            turn = sum(1 for m in body["messages"] if m["sender"] == "user")
+            return {"text": f"Pertanyaan Lumi ke-{turn + 1}?", "replyType": "probe-deeper" if turn else "clarify"}
+        if url.endswith("/assessment/evaluate"):
+            return {"overall": self.overall, "conceptualAccuracy": 80, "completeness": 75, "clarity": 90, "useOfExamples": 70,
+                    "misconceptions": ["Ringan dan sedang masih tertukar."], "conceptsToImprove": ["Contoh hambatan berat."],
+                    "recommendations": ["Tambahkan contoh nyata."]}
+        raise AssertionError(f"unexpected LumiSeal call {method} {url}")
 
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(db_path=tmp_path / "data" / "integration.sqlite3", core_base_url=CORE,
-                    public_base_url="https://int.test", outbound_enabled=False)
+    return Settings(db_path=tmp_path / "data" / "integration.sqlite3", core_base_url=CORE, outbound_enabled=False)
 
 
 @pytest.fixture
@@ -112,7 +108,7 @@ def world(settings):
         service = client.app.state.certifications
         service.core.send = core
         service.core.api_key = INTEGRATION_KEY
-        service.lumiseal = lumiseal
+        service.lumiseal = LumiSealAdapter(LUMISEAL, lumiseal)
 
         def user(**certification):
             token, user_id = core.token_for()
@@ -123,8 +119,11 @@ def world(settings):
         def start(account):
             return client.post("/api/certifications/sessions", headers=account.headers)
 
-        def complete(session_id, score=80.0, misconceptions=()):
-            lumiseal.results[session_id] = SessionResult(session_id, "completed", score, tuple(misconceptions))
+        def explain(account, session_id, text="Banjir adalah genangan air yang menutup jalan."):
+            return client.post(f"/api/certifications/sessions/{session_id}/messages", json={"text": text}, headers=account.headers)
 
-        yield SimpleNamespace(client=client, core=core, lumiseal=lumiseal, user=user, start=start,
-                              complete=complete, settings=configured, service=service)
+        def finish(account, session_id):
+            return client.post(f"/api/certifications/sessions/{session_id}/finish", headers=account.headers)
+
+        yield SimpleNamespace(client=client, core=core, lumiseal=lumiseal, user=user, start=start, explain=explain,
+                              finish=finish, settings=configured, service=service)

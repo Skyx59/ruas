@@ -17,6 +17,7 @@ Untuk contoh siap pakai berbasis curl, lihat [Panduan Cepat](panduan-cepat.md).
 
 - **Error** selalu `{"error": {"code", "message", "issues"}}`. `issues` berisi lokasi dan pesan field untuk `422`. `401` memakai header `WWW-Authenticate`, dan `429` memakai `Retry-After` (detik).
 - **Kontrak mitra belum pasti** → `503` dengan `code` `CONTRACT_UNAVAILABLE`, tanpa data tiruan. Contohnya: ORS key kosong, panduan sertifikasi belum diisi, secret pembayaran kosong.
+- **Batas pemanggilan di gateway** (per IP klien, nilai awal usulan): semua `/api/` 10 request per detik dengan lonjakan 40; `POST /routes/evaluate` 12 per menit dengan lonjakan 6, karena memakai kuota openrouteservice. Melebihi batas: `429` berformat error RUAS dengan `Retry-After`. Kuota harian API key mitra dihitung terpisah oleh core.
 - **Waktu** dalam ISO 8601 dengan zona. Koordinat dalam derajat desimal (`latitude`, `longitude`). Geometri rute berupa `[longitude, latitude]`.
 - **Status kejadian dan risiko dievaluasi saat dibaca.** Tidak ada scheduler.
 
@@ -46,9 +47,11 @@ Untuk contoh siap pakai berbasis curl, lihat [Panduan Cepat](panduan-cepat.md).
 | POST `/road-reports` | USER | `{latitude, longitude, description (1–500), incident_type, severity, location_label?, position}` → `201`, respons memuat `incident_id` dan `incident_status`. Batas per jam: Baru 3, Tersertifikasi 6, Terpercaya 10 (`429`) |
 | GET `/road-reports` | Publik | `type`, `since`, `lat`, `lon`, `radius` (≤ 20.000 m), `limit`, `offset`. Tanpa identitas pelapor |
 | GET `/road-reports/{id}` | Publik | Detail laporan |
+| POST `/road-reports/{id}/photo` | USER, pelapor | Multipart, field `photo`: satu JPEG maks. 500 KB (aplikasi mengompres lebih dulu) → `201 {report_id, bytes}`. Mengganti foto lama. Bukan JPEG `415`, terlalu besar `413`, bukan pelapor `403`, kejadian tidak aktif atau laporan spam `409`, penyimpanan 2 GB penuh `507` |
+| GET `/road-reports/{id}/photo` | Publik | `image/jpeg` selama kejadiannya aktif; `404` bila tidak ada |
 | GET `/road-reports/rules` | Publik | `{radius_meters: 300, max_accuracy_meters: 100, max_age_seconds: 120}`. Umur fix GPS diperiksa aplikasi, karena server tidak bisa memastikan waktu dari ponsel |
 | GET `/road-reports/mine` | Login | Riwayat milik sendiri |
-| PATCH `/road-reports/{id}/moderation` | ADMIN | `{status: "spam", reason}` → `204`, dicatat di `moderation_logs` |
+| PATCH `/road-reports/{id}/moderation` | ADMIN | `{status: "spam", reason}` → `204`, dicatat di `moderation_logs`; fotonya ikut dihapus |
 | GET `/incidents` | Publik (token opsional) | `lat`, `lon`, `radius`, `type`, `status` (dapat diulang; bawaan status aktif). Dengan token terisi `can_confirm` dan `my_confirmation` |
 | GET `/incidents/{id}` | Publik (token opsional) | Seperti di atas ditambah `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`). Dengan token, `is_mine` menandai laporan milik pemanggil. Untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`); publik dan USER tidak pernah melihat identitas pelapor |
 | POST `/incidents/{id}/confirmations` | USER | `{state: "ongoing" \| "cleared", position}`, dari dalam 300 m kejadian; satu per akun dan bisa diubah. Pelapor kejadian `403`, kejadian tidak aktif `409`, 30 per jam |
@@ -69,8 +72,9 @@ Kejadian memuat `status` (`unconfirmed`, `confirmed`, `verified`, `disputed`, `r
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/environment/weather` | Publik | `lat`, `lon`, `at?` → suhu, curah hujan, peluang hujan, kode cuaca WMO, angin, `fetched_at`, dan `stale`. Sumber Open-Meteo dengan cache SQLite; bila sumber gagal, cache terakhir dipakai beserta waktunya |
+| GET `/environment/floods` | Publik | `lat`, `lon`, `radius?` (bawaan 2.000 m, maks. 20.000) → laporan banjir PetaBencana 6 jam terakhir, terdekat lebih dulu: `id`, koordinat, `created_at`, `flood_depth_cm`, `distance_meters`, serta `fetched_at` dan `stale`. Diperbarui paling sering tiap 10 menit; bila sumber gagal, cache terakhir dipakai. `503` bila belum ada cache sama sekali |
 
-`GET /environment/floods` (P2) belum dibuat. Laporan banjir PetaBencana sudah dipakai secara internal untuk status `verified` (flood) dan penilaian risiko rute.
+Laporan banjir yang sama juga dipakai secara internal untuk status `verified` (flood) dan penilaian risiko rute.
 
 ## Route Recommendation
 
@@ -100,6 +104,7 @@ ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS
 
 | Method dan path | Keterangan |
 | --- | --- |
+| GET `/admin/moderation-queue` | Kejadian `disputed` yang menunggu keputusan, dan akun berisiko: minimal 3 laporan dengan rasio terbantah mencapai batas penurunan tingkat (20%). Tiap akun memuat `display_name`, `email`, status aktif, tingkat, jumlah laporan, terdukung, terbantah, dan rasionya. Dihitung saat diminta |
 | PATCH `/admin/users/{id}/status` | `{status: "active" \| "blocked", reason}`. Blokir mencabut semua refresh token. Tidak bisa untuk akun sendiri (`409`) |
 | GET, POST `/admin/api-keys`; DELETE `/admin/api-keys/{id}` | Jenis `mitra` (1.000 per hari), `bisnis` (50.000 per hari), `integrasi` (10.000 per hari). Key tampil sekali saat dibuat. Kuota direset tengah malam WIB |
 
@@ -114,11 +119,14 @@ Setiap aksi ADMIN wajib membawa `reason` (5–500 karakter) dan dicatat di `mode
 
 ## Layanan integrasi (di luar STB)
 
+Base URL `https://antislop-int.stei.fun/api`, memakai token RUAS yang sama. Detail di [README integrasi](../../integration/README.md).
+
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/api/health` | Publik | `{"status": "ok"}` |
-| POST `/api/certifications/sessions` | Token RUAS | Membuat sesi LumiSeal dengan panduan versi berlaku. `503 CONTRACT_UNAVAILABLE` selama kontrak LumiSeal belum pasti |
-| GET `/api/certifications/sessions/{id}` | Token RUAS, pemilik | Status sesi; hasil yang selesai diteruskan ke core |
-| POST `/api/webhooks/lumiseal` | Tanda tangan LumiSeal | Meneruskan hasil ke `POST /credibility/certifications` |
+| POST `/api/certifications/sessions` | Token RUAS | Membuka sesi sertifikasi dengan pertanyaan pembuka murid AI LumiSeal |
+| GET `/api/certifications/sessions/{id}` | Token RUAS, pemilik | Sesi dan transkrip |
+| POST `/api/certifications/sessions/{id}/messages` | Token RUAS, pemilik | `{text}` → pertanyaan lanjutan LumiSeal |
+| POST `/api/certifications/sessions/{id}/finish` | Token RUAS, pemilik | Penilaian LumiSeal; skor `overall` diteruskan ke `POST /credibility/certifications`. Lulus bila minimal 75 |
 
 Status kontrak mitra: [LumiSeal](../integration/lumiseal.md) dan [TrainTracker](../integration/traintracker.md).

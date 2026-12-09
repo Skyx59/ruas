@@ -23,3 +23,11 @@ FLOOD_FETCH_PERIOD_SECONDS = 24 * 3600
 FLOOD_REFRESH_INTERVAL = timedelta(minutes=10)
 """Jeda minimum antar percobaan pengambilan, berhasil maupun gagal."""
 FLOOD_REPORT_RETENTION = timedelta(days=7)
+
+# GET /environment/floods (P2)
+FLOOD_LIST_WINDOW = timedelta(hours=6)
+"""Nilai awal usulan: laporan banjir yang ditampilkan adalah 6 jam terakhir, sama dengan masa
+berlaku kejadian flood RUAS."""
+FLOOD_LIST_DEFAULT_RADIUS_METERS = 2_000
+FLOOD_LIST_MAX_RADIUS_METERS = 20_000
+FLOOD_LIST_LIMIT = 100

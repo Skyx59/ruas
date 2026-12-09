@@ -1,40 +1,50 @@
 # Integrasi TrainTracker (Lari Aman)
 
-TrainTracker adalah aplikasi latihan milik kelompok lain. RUAS membaca program Lari dan riwayat lari pengguna untuk **Lari Aman**: menilai risiko jalan di sekitar titik dan jam lari (`POST /api/running/assess` di core RUAS).
+TrainTracker adalah aplikasi latihan milik kelompok lain. RUAS membaca jadwal latihan luar ruangan dan ringkasan lari pengguna untuk **Lari Aman**: menilai risiko jalan di sekitar titik dan jam lari (`POST /api/running/assess` di core RUAS). Integrasinya dua arah: TrainTracker juga memakai data RUAS untuk fitur kondisi luar ruangannya (`GET /conditions/now` di API mereka).
 
 ## Alur di RUAS
 
 1. Pengguna menautkan akun di layar Tautkan TrainTracker. Email dan password dikirim langsung dari ponsel ke TrainTracker, bukan ke RUAS.
 2. Token TrainTracker disimpan di SecureStore perangkat dan tidak pernah dikirim ke RUAS.
-3. Mobile mengambil program dan sesi lari dengan token itu.
-4. Mobile menghitung jarak rata-rata dan pace dari maksimal 5 sesi lari terakhir yang datanya lengkap.
-5. Yang dikirim ke RUAS hanya titik mulai, jam mulai, jarak rata-rata, dan pace. RUAS mengembalikan risiko area, jam lain yang lebih aman, dan rute melingkar (Plus).
+3. Rute Saya memanggil `GET /partners/outdoor-profile?date=YYYY-MM-DD` dengan token itu. Ini Open Host Service yang dibuat TrainTracker untuk RUAS.
+4. Jadwal ditampilkan di Lari Aman. Di Detail Jadwal Lari, jarak rata-rata dan pace dari ringkasan lari 30 hari TrainTracker dipakai sebagai input penilaian.
+5. Yang dikirim ke RUAS hanya titik mulai (GPS atau dipilih di peta), jam mulai, jarak rata-rata, dan pace.
 6. Bila TrainTracker tidak bisa dihubungi, Rute Saya menampilkan jadwal dari cache terakhir beserta waktu pengambilannya.
 
-Program Lari luar ruangan dinilai risikonya. Program gym, home, atau lari dalam ruangan diberi keterangan latihan dalam ruangan. RUAS tidak mengubah jadwal di TrainTracker: saran jam ditampilkan sebagai teks, dan pengguna mengubah jadwal di aplikasi TrainTracker.
+Hanya sesi lari yang dinilai risikonya. Olahraga luar ruangan lain (basket, futsal) ditampilkan dengan keterangan bahwa Lari Aman hanya menilai jadwal lari. RUAS tidak mengubah jadwal di TrainTracker: saran jam ditampilkan sebagai teks, dan pengguna mengubah jadwalnya di aplikasi TrainTracker.
 
-## Sudah pasti
+## Kontrak yang dipakai (sudah pasti)
 
-Dicek 4 Desember 2026 terhadap `https://oktoirghi.stei.fun/api`, dari pesan validasi dan status HTTP.
+Sumber: OpenAPI TrainTracker 1.2.0 di `https://oktoirghi.stei.fun/api/docs`, dicek 9 Desember 2026. Skema respons di OpenAPI mereka bertipe bebas; pemetaan RUAS mengikuti contoh respons resmi di dokumen itu.
 
-| Hal | Hasil |
+| Endpoint | Dipakai untuk | Bentuk |
+| --- | --- | --- |
+| `POST /auth/login` | Menautkan akun | Body `{email, password}` → `{user, accessToken, refreshToken, expiresIn: 900, tokenType}` |
+| `POST /auth/refresh` | Memperbarui token | Body `{refreshToken}`; refresh token bergilir, dan pemakaian ulang mencabut semua sesi |
+| `POST /auth/logout` | Memutuskan tautan | Body `{refreshToken}` |
+| `GET /auth/me` | Menampilkan akun yang tertaut | `{user: {id, email, name}}` |
+| `GET /partners/outdoor-profile` | Lari Aman | `program {id, title, sport}`, `schedule[] {day, sport, title, startTime, durationMin}`, `nextOutdoorSession {date, day, ...}`, `running {periodDays, sessions, totalDistanceKm, avgDistanceMeters, avgPaceMinPerKm, lastSessionDate}`. Tidak berisi data tubuh atau tidur |
+
+- Semua endpoint bergembok memakai `Authorization: Bearer <accessToken>`; token akses berlaku 15 menit.
+- Format error: `{"error": {"code", "message", "details"}}`, dengan header `Retry-After` saat `429`.
+- Login dibatasi 10 kali per 15 menit. Aplikasi menampilkan pesan khusus saat `429`.
+- Karena pemakaian ulang refresh token mencabut semua sesi, aplikasi menjalankan refresh **satu proses dalam satu waktu** (`mobile/src/services/authSession.js`).
+
+Pemetaan ada di `mobile/src/services/trainTrackerAdapter.js`, dan pemanggilannya di `trainTrackerClient.js`.
+
+## Keterbatasan
+
+- Profil luar ruangan tidak memuat lokasi atau koordinat latihan, jadi titik mulai diambil dari GPS atau dipilih pengguna di peta.
+- Tidak ada target jarak per sesi; yang tersedia adalah durasi dan ringkasan jarak rata-rata.
+- Uji dengan akun TrainTracker nyata dilakukan di perangkat. Tes otomatis memakai contoh respons resmi mereka.
+
+## Kontak dan kesepakatan
+
+| Hal | Isi |
 | --- | --- |
-| `POST /auth/login` | Body `{email, password}` |
-| `POST /auth/refresh`, `POST /auth/logout` | Body `{refreshToken}` |
-| `GET /auth/me`, `GET /users/me`, `GET /programs`, `GET /sessions` | Ada, memerlukan token akses (`401` tanpa token) |
-| Format error | `{"error": {"code", "message", "details"}}`, header `Retry-After` |
-| Masa berlaku token | Token akses 15 menit; refresh token bergilir, dan pemakaian ulang mencabut semua sesi (dari rancangan) |
-| Batas login | 10 kali per 15 menit (dari rancangan). Mobile menampilkan pesan khusus saat `429` |
-
-Karena pemakaian ulang refresh token mencabut semua sesi, mobile menjalankan refresh **satu proses dalam satu waktu** (`mobile/src/services/authSession.js`).
-
-## Masih ditunggu dari TrainTracker
-
-Tidak ada dokumentasi atau repo publik, jadi bentuk respons berikut belum dipastikan. Pemetaannya diisolasi di `mobile/src/services/trainTrackerAdapter.js` dengan tanda `PERLU DICEK`.
-
-- Respons login dan refresh: nama field token dan masa berlaku.
-- Program: ID, nama, jenis (lari, gym, home), lokasi luar atau dalam ruangan, jadwal, target jarak, serta nama dan koordinat lokasi.
-- Sesi: jenis, waktu, jarak, dan durasi, beserta satuannya.
-- Pembungkus daftar (array langsung atau di dalam `data`, `items`, dan sejenisnya), serta pagination.
-
-Field yang tidak cocok tidak ditebak. Jarak dan durasi hanya dibaca dari nama field yang menyebut satuannya (misalnya `distanceKm`, `durationSeconds`). Bila riwayat tidak terbaca, pengguna mengisi jarak dan pace sendiri. Setelah dokumentasi TrainTracker tersedia, cukup sesuaikan file adapter itu.
+| Kelompok | TrainTracker |
+| Base URL | `https://oktoirghi.stei.fun/api` |
+| Endpoint yang dipakai RUAS | `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/partners/outdoor-profile` |
+| Endpoint RUAS yang dipakai TrainTracker | Cuaca dan risiko jalan (dikonfirmasi ke kelompok TrainTracker); akses lewat API key `mitra` RUAS |
+| Batas pemanggilan | Login 10 kali per 15 menit (TrainTracker); API key mitra RUAS 1.000 request per hari |
+| Kontak | _diisi kelompok_ |

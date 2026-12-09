@@ -1,4 +1,4 @@
-import { createRuasApi, credibilityFrom, incidentDetailFrom, incidentFrom, profileFrom, routeEvaluationFrom } from '../services/ruasAdapter';
+import { createRuasApi, moderationQueueFrom, credibilityFrom, incidentDetailFrom, incidentFrom, profileFrom, routeEvaluationFrom } from '../services/ruasAdapter';
 
 const incident = {
   id: '6f1c2b8e-1111-4a2b-9c3d-000000000001', incident_type: 'flood', severity: 'medium', latitude: -6.91, longitude: 107.61,
@@ -36,13 +36,13 @@ function fakeClient(routes) {
 describe('pemetaan respons RUAS v1.0.0', () => {
   test('kejadian dipetakan ke istilah Indonesia tanpa menghitung ulang status', () => {
     expect(incidentFrom(incident)).toMatchObject({
-      typeLabel: 'Banjir', severityLabel: 'Sedang', status: 'unconfirmed', statusLabel: 'Belum terkonfirmasi', statusTone: 'neutral', statusIcon: null,
+      typeLabel: 'Banjir', severityLabel: 'Sedang', status: 'unconfirmed', statusLabel: 'Belum terkonfirmasi', statusTone: 'neutral',
       active: true, reportCount: 2, ongoingWeight: 2.5, canConfirm: false, coordinate: { latitude: -6.91, longitude: 107.61 },
     });
-    expect(incidentFrom({ ...incident, status: 'expired' })).toMatchObject({ active: false, statusTone: 'muted', statusIcon: 'clock' });
+    expect(incidentFrom({ ...incident, status: 'expired' })).toMatchObject({ active: false, statusTone: 'aged' });
     // Hijau tidak dipakai untuk status kejadian: di RUAS hijau berarti aman.
-    expect(incidentFrom({ ...incident, status: 'verified' })).toMatchObject({ statusTone: 'primarySolid', statusIcon: 'check' });
-    expect(incidentFrom({ ...incident, status: 'resolved' })).toMatchObject({ statusTone: 'muted', statusIcon: 'check' });
+    expect(incidentFrom({ ...incident, status: 'verified' })).toMatchObject({ statusTone: 'primarySolid' });
+    expect(incidentFrom({ ...incident, status: 'resolved' })).toMatchObject({ statusTone: 'muted' });
     expect(incidentFrom({ ...incident, status: 'disputed' }).statusTone).toBe('warning');
     expect(() => incidentFrom({ id: 'x' })).toThrow('tidak valid');
   });
@@ -204,6 +204,13 @@ describe('createRuasApi', () => {
     await expect(api.confirmIncident(incident.id, 'ongoing', witness)).rejects.toThrow('Akurasi GPS terlalu rendah');
   });
 
+  test('server lama yang belum mengenal position tidak dilaporkan sebagai "terlalu jauh"', async () => {
+    const outdated = Object.assign(new Error('x'), { status: 422, issues: [{ field: ['body', 'position'], message: 'Extra inputs are not permitted' }] });
+    const api = createRuasApi({ client: fakeClient({ 'POST /road-reports': () => { throw outdated; } }), session: fakeSession() });
+    const sending = api.createReport({ location: { coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: 'x', position: witness });
+    await expect(sending).rejects.toThrow('Server RUAS belum diperbarui');
+  });
+
   test('akun admin yang ditolak (403 moderation only) mendapat pesan moderasi', async () => {
     const refused = Object.assign(new Error('x'), { status: 403, serverMessage: 'Admin accounts are for moderation only. Use a user account for this feature.' });
     const api = createRuasApi({ client: fakeClient({ 'POST /road-reports': () => { throw refused; }, 'POST /subscriptions/checkout': () => { throw refused; } }), session: fakeSession() });
@@ -258,3 +265,18 @@ describe('createRuasApi', () => {
     await expect(createRuasApi({ client, session: fakeSession() }).saveRoute({ name: 'Rumah ke Kampus', origin: point, destination: point, mode: 'driving', preference: 'balanced' })).rejects.toThrow('RUAS Plus');
   });
 });
+
+describe('antrean moderasi (ADMIN)', () => {
+  test('kejadian diperdebatkan dan akun berisiko dipetakan', () => {
+    const queue = moderationQueueFrom({
+      disputed: [{ ...incident, status: 'disputed' }],
+      risky_accounts: [{ id: 'u-9', display_name: 'Akun Uji', email: 'uji@example.com', is_active: true, level: 'baru', reports: 3, supported: 0, refuted: 1, refuted_ratio: 0.3333 }],
+      refuted_ratio_threshold: 0.2, min_reports: 3,
+    });
+    expect(queue.disputed[0]).toMatchObject({ status: 'disputed', statusLabel: 'Diperdebatkan' });
+    expect(queue.riskyAccounts[0]).toEqual({ id: 'u-9', displayName: 'Akun Uji', email: 'uji@example.com', isActive: true, level: 'baru', levelLabel: 'Baru', reports: 3, supported: 0, refuted: 1, refutedRatio: 0.3333 });
+    expect(queue).toMatchObject({ refutedRatioThreshold: 0.2, minReports: 3 });
+    expect(() => moderationQueueFrom({ disputed: [] })).toThrow('tidak valid');
+  });
+});
+

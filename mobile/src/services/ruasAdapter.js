@@ -1,5 +1,6 @@
 import { isCoordinate } from '../utils/validation';
 import { ApiError } from './createApiClient';
+import { apiBaseUrls } from './config';
 
 // Pemetaan istilah API RUAS v1.0.0 ke Bahasa Indonesia. Mobile hanya menampilkan;
 // ETA, risiko, status kejadian, dan tingkat pelapor selalu berasal dari server.
@@ -15,12 +16,13 @@ export const severityLevels = [
 ];
 export const incidentStatus = {
   // Warna menandai kepastian dan masih-tidaknya bahaya. Hijau tidak dipakai: di RUAS hijau berarti aman.
+  // Selesai (abu) dan Kedaluwarsa (abu kecokelatan) sama-sama tidak aktif, tetapi dibedakan warnanya.
   unconfirmed: { label: 'Belum terkonfirmasi', tone: 'neutral' },
   confirmed: { label: 'Terkonfirmasi', tone: 'primary' },
-  verified: { label: 'Terverifikasi', tone: 'primarySolid', icon: 'check' },
+  verified: { label: 'Terverifikasi', tone: 'primarySolid' },
   disputed: { label: 'Diperdebatkan', tone: 'warning' },
-  resolved: { label: 'Selesai', tone: 'muted', icon: 'check' },
-  expired: { label: 'Kedaluwarsa', tone: 'muted', icon: 'clock' },
+  resolved: { label: 'Selesai', tone: 'muted' },
+  expired: { label: 'Kedaluwarsa', tone: 'aged' },
 };
 export const ACTIVE_STATUSES = ['unconfirmed', 'confirmed', 'verified', 'disputed'];
 export const tierLabels = { baru: 'Baru', tersertifikasi: 'Tersertifikasi', terpercaya: 'Terpercaya' };
@@ -102,6 +104,21 @@ export function credibilityFrom(value) {
   };
 }
 
+/** GET /admin/moderation-queue: kejadian diperdebatkan dan akun berisiko (khusus ADMIN). */
+export function moderationQueueFrom(value) {
+  if (!Array.isArray(value?.disputed) || !Array.isArray(value?.risky_accounts)) throw invalid('antrean moderasi');
+  return {
+    disputed: value.disputed.map(incidentFrom),
+    riskyAccounts: value.risky_accounts.map(account => ({
+      id: account.id, displayName: account.display_name || null, email: account.email || null, isActive: account.is_active === true,
+      level: account.level, levelLabel: tierLabels[account.level] || account.level, reports: account.reports,
+      supported: account.supported, refuted: account.refuted, refutedRatio: account.refuted_ratio,
+    })),
+    refutedRatioThreshold: value.refuted_ratio_threshold,
+    minReports: value.min_reports,
+  };
+}
+
 export function incidentFrom(item) {
   if (!item?.id || !isCoordinate(item)) throw invalid('kejadian');
   return {
@@ -115,7 +132,6 @@ export function incidentFrom(item) {
     status: item.status,
     statusLabel: incidentStatus[item.status]?.label || item.status,
     statusTone: incidentStatus[item.status]?.tone || 'primary',
-    statusIcon: incidentStatus[item.status]?.icon || null,
     active: ACTIVE_STATUSES.includes(item.status),
     reportCount: item.report_count,
     ongoingWeight: item.ongoing_weight,
@@ -170,7 +186,6 @@ export function reportFrom(report) {
     incidentStatus: report.incident_status || null,
     incidentStatusLabel: incidentStatus[report.incident_status]?.label || null,
     incidentStatusTone: incidentStatus[report.incident_status]?.tone || 'muted',
-    incidentStatusIcon: incidentStatus[report.incident_status]?.icon || null,
   };
 }
 
@@ -306,15 +321,20 @@ const point = value => ({ latitude: value.coordinate.latitude, longitude: value.
 export const ADMIN_MODERATES_ONLY = 'Akun admin khusus moderasi. Gunakan akun pengguna untuk fitur ini.';
 const isAdminRefusal = error => /moderation only/i.test(error?.serverMessage || '');
 
-/** Pesan Indonesia untuk penolakan aturan saksi (422 pada `position`). */
+/**
+ * Pesan Indonesia untuk penolakan 422 pada `position`. "Terlalu jauh" hanya bila server menyebut
+ * jaraknya; server yang belum mengenal `position` (versi sebelum aturan saksi) dijelaskan apa adanya.
+ */
 function witnessMessage(error) {
   const issue = (error?.issues || []).find(item => Array.isArray(item.field) && item.field[1] === 'position');
   if (!issue) return 'Data yang dikirim belum valid. Periksa kembali isian Anda.';
+  const text = String(issue.message || '');
+  if (/extra inputs/i.test(text)) return 'Server RUAS belum diperbarui ke versi yang memeriksa lokasi pelapor, jadi laporan dan konfirmasi belum bisa dikirim.';
   if (issue.field[2] === 'accuracy_meters') return 'Akurasi GPS terlalu rendah. Pindah ke tempat terbuka lalu coba lagi.';
-  const [distance, radius] = (String(issue.message).match(/\d+/g) || []).map(Number);
-  return distance && radius
-    ? `Anda berjarak ${distance} m dari titik kejadian. Laporan dan konfirmasi hanya diterima dalam ${radius} m.`
-    : 'Anda berada terlalu jauh dari titik kejadian.';
+  const match = text.match(/You are (\d+) m .*within (\d+) m/i);
+  return match
+    ? `Anda berjarak ${match[1]} m dari titik kejadian. Laporan dan konfirmasi hanya diterima dalam ${match[2]} m.`
+    : 'Posisi GPS tidak valid. Coba lagi.';
 }
 
 const toPosition = position => ({ latitude: position.coordinate.latitude, longitude: position.coordinate.longitude, accuracy_meters: position.accuracy });
@@ -434,6 +454,19 @@ export function createRuasApi({ client, session }) {
       });
       return reportFrom(created);
     },
+    /** Foto laporan (P2): satu JPG terkompres (≤ 500 KB), hanya oleh pelapornya. */
+    async uploadReportPhoto(reportId, photo) {
+      const body = new FormData();
+      body.append('photo', { uri: photo.uri, name: 'laporan.jpg', type: 'image/jpeg' });
+      return explain(authed(`/road-reports/${encodeURIComponent(reportId)}/photo`, { method: 'POST', multipart: body, timeoutMs: 30000 }), {
+        403: 'Hanya pelapor yang bisa menambahkan foto ke laporan ini.',
+        409: 'Kejadian ini sudah tidak aktif, jadi foto tidak bisa ditambahkan.',
+        413: 'Foto lebih dari 500 KB. Pilih foto lain.',
+        415: 'Foto harus berformat JPG.',
+        507: 'Penyimpanan foto RUAS sedang penuh. Laporan tetap tercatat tanpa foto.',
+      });
+    },
+    reportPhotoUrl: reportId => `${apiBaseUrls.ruas}/road-reports/${encodeURIComponent(reportId)}/photo`,
     async myReports({ limit = 50 } = {}) {
       const page = await authed('/road-reports/mine', { query: { limit } });
       if (!Array.isArray(page?.items)) throw invalid('riwayat laporan');
@@ -499,6 +532,7 @@ export function createRuasApi({ client, session }) {
 
     // --- Moderasi (ADMIN) -----------------------------------------------------------------
     disputedIncidents: async () => api.listIncidents({ statuses: ['disputed'] }),
+    moderationQueue: async () => moderationQueueFrom(await authed('/admin/moderation-queue')),
     async resolveIncident(id, decision, reason) {
       return incidentFrom(await explain(authed(`/incidents/${encodeURIComponent(id)}/resolution`, { method: 'PATCH', json: { decision, reason: reason.trim() } }), {
         403: 'Hanya admin yang tidak ikut melapor atau mengonfirmasi kejadian ini yang dapat memutuskannya.',

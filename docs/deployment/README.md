@@ -306,16 +306,30 @@ Versi harus `1.0.0`, laporan lama tetap terbaca, dan akun lama tetap bisa login.
 
 Rollback memakai image dan konfigurasi `0.2.0` pada volume yang sama, seperti bagian sebelumnya. Migrasi v1.0.0 aditif, sehingga tabel dan kolom lama tetap ada, tetapi rollback ke `0.2.0` dari data v1.0.0 **belum diuji**. Ujilah di stack staging sebelum dibutuhkan. Bila data rusak, pemulihan dari backup sebelum cutover memerlukan keputusan operator, karena penulisan setelah snapshot akan hilang.
 
-### Volume foto (P2, belum aktif)
+### Volume foto (P2)
 
-Foto laporan ditunda, jadi Compose v1.0.0 belum punya volume foto, dan gateway tetap membatasi body 16 KB. Saat endpoint foto dibuat, rencananya:
+Foto laporan disimpan di volume Docker terpisah `core-photos` (dipasang di `/app/photos`, env `RUAS_PHOTO_DIR`), bukan di database. Aplikasi menegakkan batas 500 KB per foto dan 2 GB total; bila penuh, unggahan baru ditolak dengan `507`. Gateway menerima body sampai 600k hanya untuk path `/api/road-reports/{id}/photo`; path lain tetap 16k.
 
-- volume Docker terpisah (misalnya `core-photos` di `/app/photos`) yang berada di luar database, dengan batas total 2 GB yang ditegakkan aplikasi;
-- `client_max_body_size 600k` khusus path foto di Nginx;
-- penghapusan foto saat kejadian `resolved` atau `expired`, atau saat laporannya dimoderasi.
+- Sediakan ruang disk sekitar 2 GB di lokasi data root Docker.
+- Volume dibuat otomatis oleh `docker compose up`. Pantau dengan `docker system df -v` atau `du -sh` pada mountpoint volume.
+- Backup foto terpisah dari backup SQLite, misalnya `docker run --rm -v ruas-backend_core-photos:/photos -v "$RUAS_PRIVATE":/backup alpine tar czf /backup/photos.tgz -C /photos .`.
 
-Sediakan ruang disk sekitar 2 GB di lokasi data root Docker sebelum fitur itu diaktifkan.
+### Rate limit gateway
+
+Nginx membatasi pemanggilan per IP klien asli (dari `CF-Connecting-IP`): semua `/api/` 10 request per detik dengan lonjakan 40, dan `POST /api/routes/evaluate` 12 per menit dengan lonjakan 6. Respons `429` berformat error RUAS dengan `Retry-After`. Angkanya nilai awal usulan di `backend/gateway/default.conf`.
+
+### Tunnel di dalam Compose
+
+`backend/docker-compose.yml` punya service `tunnel` (cloudflared `2026.12.0`, 0,25 CPU, 128 MiB) dengan profile `tunnel`, sehingga tidak ikut jalan sampai diaktifkan. Langkah memindahkan tunnel dari systemd ke container, dikerjakan **setelah** core v1.0.0 terbukti jalan:
+
+1. Di dashboard Cloudflare kelas, buka tunnel milik kelompok dan salin tokennya. Arahkan Public Hostname `antislop.stei.fun` ke `http://gateway:80`. **Jangan** `localhost:80`, karena dari dalam container itu menunjuk ke container tunnel sendiri dan hasilnya `502`.
+2. Isi `TUNNEL_TOKEN` di file env produksi, lalu jalankan `docker compose --profile tunnel up -d tunnel`.
+3. Cek `docker compose logs tunnel | tail` sampai ada "Registered tunnel connection", lalu `curl -fsS https://antislop.stei.fun/api/health`.
+4. Matikan connector lama: `sudo systemctl disable --now cloudflared`, lalu cek lagi health publik.
+5. Rollback: `docker compose stop tunnel`, lalu `sudo systemctl enable --now cloudflared`.
+
+Bila tunnel systemd memakai token yang sama (dikelola dashboard), langkah 2–4 tanpa jeda karena kedua connector meneruskan ke Nginx yang sama. Bila tunnel lama dikelola lewat `config.yml` lokal, buat tunnel baru untuk kelompok lalu pindahkan hostname; ada jeda singkat saat DNS berpindah. Hanya ubah tunnel dan hostname milik kelompok sendiri di akun bersama.
 
 ### Layanan integrasi
 
-Layanan integrasi sertifikasi **tidak dijalankan di STB**. Jalankan di mesin lain dengan Docker dan arahkan `antislop-int.stei.fun` ke port localhost-nya. Isinya, konfigurasinya, dan cara membuat API key-nya ada di [README integrasi](../../integration/README.md). Selama kontrak LumiSeal belum tersedia, endpoint sertifikasi menjawab `503 CONTRACT_UNAVAILABLE`.
+Layanan integrasi sertifikasi **tidak dijalankan di STB**. Jalankan di mesin lain dengan Docker dan arahkan `antislop-int.stei.fun` ke port localhost-nya (bawaan 8100) lewat tunnel terpisah. Env yang dipakai: `RUAS_CORE_BASE_URL`, `RUAS_INTEGRATION_API_KEY` (key `integrasi` dari core), dan `LUMISEAL_BASE_URL=https://navyseal.stei.site/api`. Detailnya ada di [README integrasi](../../integration/README.md).

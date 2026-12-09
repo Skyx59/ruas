@@ -15,4 +15,4 @@ Modul ini mengambil data lingkungan dari sumber publik dan menyimpannya di SQLit
 
 `GET /api/environment/weather?lat=&lon=&at=` mengembalikan prakiraan untuk jam yang memuat `at` (bawaan: sekarang; tanpa offset dibaca sebagai UTC), beserta `source`, `fetched_at`, dan `stale` (`true` bila disajikan dari cache karena sumber gagal). `404` bila jam di luar rentang prakiraan; `503` bila sumber gagal dan belum ada cache.
 
-`GET /api/environment/floods` (P2) ditunda. Data banjir sudah tersedia di cache untuk aturan verifikasi.
+`GET /api/environment/floods?lat&lon&radius` (P2) menampilkan laporan banjir PetaBencana 6 jam terakhir di sekitar titik, terdekat lebih dulu (radius bawaan 2 km, maks. 20 km, paling banyak 100). Data yang sama dipakai untuk verifikasi kejadian banjir dan risiko rute. Bila PetaBencana tidak bisa dihubungi, cache terakhir dikirim dengan `stale: true`; tanpa cache sama sekali `503`. Konstanta jendela waktu dan radius ada di `constants.py`.

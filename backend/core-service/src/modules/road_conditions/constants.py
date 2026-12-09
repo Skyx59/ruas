@@ -55,3 +55,11 @@ MAX_SEARCH_RADIUS_METERS = 20_000
 
 ACTIVE_STATUSES = ("unconfirmed", "confirmed", "verified", "disputed")
 ALL_STATUSES = (*ACTIVE_STATUSES, "resolved", "expired")
+
+# Foto laporan (P2)
+PHOTO_MAX_BYTES = 500 * 1024
+"""Satu JPG per laporan, maksimal 500 KB. Aplikasi mengompres foto sebelum mengunggah."""
+PHOTO_TOTAL_MAX_BYTES = 2 * 1024 ** 3
+"""Batas total semua foto di volume (2 GB). Bila penuh, unggahan baru ditolak."""
+PHOTO_CONTENT_TYPE = "image/jpeg"
+

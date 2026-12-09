@@ -16,10 +16,13 @@ services:
       ORS_BASE_URL: "${ORS_BASE_URL:-}"
       ORS_GEOCODE_BASE_URL: "${ORS_GEOCODE_BASE_URL:-}"
       PAYMENT_WEBHOOK_SECRET: "${PAYMENT_WEBHOOK_SECRET:-}"
+      RUAS_PHOTO_DIR: /app/photos
     expose:
       - "8000"
     volumes:
       - core-data:/app/data
+      # Foto laporan (P2), terpisah dari database; batas total 2 GB ditegakkan aplikasi.
+      - core-photos:/app/photos
     networks:
       - core
       # Outbound only (Open-Meteo, PetaBencana, ORS). No ports are published for the core.
@@ -54,6 +57,27 @@ services:
       retries: 3
     logging: *rotated-logs
 
+  # Cloudflare Tunnel di dalam Compose (sesuai kerangka spek). Belum aktif secara bawaan:
+  # jalankan dengan `--profile tunnel` (atau COMPOSE_PROFILES=tunnel di .env) setelah TUNNEL_TOKEN
+  # diisi. Di dashboard Cloudflare, hostname kelompok diarahkan ke http://gateway:80.
+  # Selama tunnel systemd lama masih dipakai, service ini tidak perlu dijalankan.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 128m
+    # Token dibaca dari env (bukan argumen --token) agar tidak terlihat di daftar proses.
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - edge
+    logging: *rotated-logs
+
 networks:
   core:
     internal: true
@@ -62,3 +86,4 @@ networks:
 
 volumes:
   core-data:
+  core-photos:

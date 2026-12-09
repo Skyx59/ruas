@@ -87,7 +87,7 @@ class CoreClient:
 
     def submit_certification(self, payload: dict[str, Any]) -> dict[str, Any]:
         """POST /api/credibility/certifications. Idempotent per session ID on the core side,
-        so a result may be sent again safely (webhook and status check both forward)."""
+        so a result may be sent again safely (a retried finish is recorded once)."""
         if not self.api_key:
             raise ContractUnavailable("Forwarding results is not configured yet (RUAS_INTEGRATION_API_KEY is empty).")
         try:

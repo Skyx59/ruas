@@ -27,7 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Configuration gaps go to the operator log, not to the public health response.
         service: CertificationService = app.state.certifications
         if not service.lumiseal.configured:
-            logger.warning("LumiSeal is not configured; certification sessions answer 503 CONTRACT_UNAVAILABLE")
+            logger.warning("LUMISEAL_BASE_URL is empty; certification sessions answer 503 CONTRACT_UNAVAILABLE")
         if not service.core.api_key:
             logger.warning("RUAS_INTEGRATION_API_KEY is empty; results cannot be forwarded to the core")
         logger.info("RUAS integration service ready")
@@ -36,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="RUAS Integration Service",
         version="1.0.0",
-        description="Reporter certification with LumiSeal for RUAS. Runs outside the STB.",
+        description="Reporter certification for RUAS: the reporter teaches the RUAS reporting guide to LumiSeal's AI student, and LumiSeal's score is recorded in the RUAS core. Runs outside the STB.",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         redoc_url=None,
@@ -48,13 +48,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_store = SessionStore(settings.db_path)
     app.state.certifications = CertificationService(
         CoreClient(settings.core_base_url, settings.core_api_key.get_secret_value() if settings.core_api_key else None, send),
-        LumiSealAdapter(
-            settings.lumiseal_base_url,
-            settings.lumiseal_api_key.get_secret_value() if settings.lumiseal_api_key else None,
-            send,
-        ),
+        LumiSealAdapter(settings.lumiseal_base_url, send),
         app.state.session_store,
-        settings.public_base_url,
     )
     register_error_handlers(app)
     api = APIRouter(prefix="/api", responses={500: {"model": ErrorResponse}})
