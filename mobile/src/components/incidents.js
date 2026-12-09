@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { theme } from '../theme';
-import { formatDistance, formatMoment, relativeTime } from '../utils/format';
+import { formatDistance, relativeTime } from '../utils/format';
 import { AppText, Badge, Button, Card, Icon, layout } from './ui';
 
 // Satu warna per jenis, dipakai ikon, legenda, dan penanda peta (assets/v3: 5f588 banjir,
@@ -14,46 +14,43 @@ export const typeVisuals = {
 
 export function TypeIcon({ type, size = 44 }) {
   const visual = typeVisuals[type] || typeVisuals.obstacle;
-  return <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: visual.background, alignItems: 'center', justifyContent: 'center' }}><Icon name={visual.icon} size={size * 0.45} color={visual.color} /></View>;
+  return <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), backgroundColor: visual.background, alignItems: 'center', justifyContent: 'center' }}><Icon name={visual.icon} size={size * 0.45} color={visual.color} /></View>;
 }
 
 export function StatusBadge({ incident }) {
   return <Badge tone={incident.statusTone}>{incident.statusLabel}</Badge>;
 }
 
-/** Kartu kejadian di Home "Sekitar Anda". */
-export function IncidentCard({ incident, onPress }) {
+/** Kartu kejadian di Home "Sekitar Anda": jenis dan status di atas, lokasi dan waktu di bawah. */
+export function IncidentCard({ incident, onPress, width = 220 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`${incident.typeLabel}, ${incident.statusLabel}`} onPress={onPress}>
-    <Card style={{ width: 232, gap: 12 }}>
-      <View style={layout.row}>
-        <TypeIcon type={incident.type} />
-        <View style={layout.flex}>
-          <AppText variant="heading" numberOfLines={1}>{incident.typeLabel}</AppText>
-          <AppText variant="tiny" color={theme.colors.muted} numberOfLines={1}>{incident.locationLabel || 'Lokasi kejadian'}{incident.distanceMeters != null ? ` · ${formatDistance(incident.distanceMeters)}` : ''}</AppText>
+    <Card style={{ width, gap: 8, padding: 12 }}>
+      <View style={layout.between}>
+        <View style={[layout.row, { gap: 8, flexShrink: 1 }]}>
+          <TypeIcon type={incident.type} size={30} />
+          <AppText variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>{incident.typeLabel} {incident.severityLabel.toLowerCase()}</AppText>
         </View>
+        <StatusBadge incident={incident} />
       </View>
-      <View style={layout.between}><StatusBadge incident={incident} /><AppText variant="tiny" color={theme.colors.muted}>{relativeTime(incident.lastActivityAt)}</AppText></View>
+      <AppText variant="caption" numberOfLines={1}>{incident.locationLabel || 'Lokasi tanpa nama'}</AppText>
+      <AppText variant="tiny" color={theme.colors.muted} numberOfLines={1}>{[incident.distanceMeters != null && formatDistance(incident.distanceMeters), relativeTime(incident.lastActivityAt)].filter(Boolean).join(', ')}</AppText>
     </Card>
   </Pressable>;
 }
 
 /** Lembar kejadian di Peta (Figma 02). */
 export function IncidentSheet({ incident, onDetail }) {
-  return <Card style={{ gap: 12, padding: 16, borderRadius: 18 }}>
-    <View style={{ width: 40, height: 4, borderRadius: 3, backgroundColor: theme.colors.border, alignSelf: 'center', marginTop: -6 }} />
-    <View style={layout.row}>
-      <TypeIcon type={incident.type} size={48} />
+  return <Card style={{ gap: 10, padding: 14 }}>
+    <View style={[layout.row, { alignItems: 'flex-start' }]}>
+      <TypeIcon type={incident.type} size={40} />
       <View style={[layout.flex, { gap: 2 }]}>
-        <AppText variant="heading" numberOfLines={2}>{incident.typeLabel}{incident.locationLabel ? ` di ${incident.locationLabel}` : ''}</AppText>
-        <AppText variant="tiny" color={theme.colors.muted}>Keparahan {incident.severityLabel.toLowerCase()} · dilaporkan {relativeTime(incident.createdAt)}</AppText>
+        <AppText variant="heading" numberOfLines={2}>{incident.typeLabel} {incident.severityLabel.toLowerCase()}</AppText>
+        <AppText variant="caption" color={theme.colors.muted} numberOfLines={1}>{incident.locationLabel || 'Lokasi tanpa nama'}</AppText>
       </View>
-    </View>
-    <View style={[layout.row, { gap: 8 }]}>
       <StatusBadge incident={incident} />
-      {incident.expiresAt && <Badge tone="muted">Berlaku s.d. {formatMoment(incident.expiresAt)}</Badge>}
     </View>
     <View style={layout.between}>
-      <AppText variant="caption" color={theme.colors.muted}>{incident.reportCount} warga melapor</AppText>
+      <AppText variant="tiny" color={theme.colors.muted} style={layout.flex}>{incident.reportCount} laporan warga, terakhir {relativeTime(incident.lastActivityAt)}</AppText>
       <Button title="Lihat detail" small onPress={onDetail} />
     </View>
   </Card>;

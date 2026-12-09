@@ -19,6 +19,9 @@ import ModerationQueueScreen from '../screens/ModerationQueueScreen';
 import IncidentModerationScreen from '../screens/IncidentModerationScreen';
 import ApiKeysScreen from '../screens/ApiKeysScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
+import AlertsScreen from '../screens/AlertsScreen';
+import ReportHistoryScreen from '../screens/ReportHistoryScreen';
+import AboutScreen from '../screens/AboutScreen';
 import BottomTabBar from './BottomTabBar';
 import { useAppContext } from '../hooks/useAppContext';
 import { theme } from '../theme';
@@ -64,6 +67,9 @@ export default function RootNavigator() {
           <Stack.Screen name="ModerasiKejadian" component={IncidentModerationScreen} />
           <Stack.Screen name="KelolaApiKey" component={ApiKeysScreen} />
           <Stack.Screen name="GantiPassword" component={ChangePasswordScreen} />
+          <Stack.Screen name="Peringatan" component={AlertsScreen} />
+          <Stack.Screen name="RiwayatLaporan" component={ReportHistoryScreen} />
+          <Stack.Screen name="TentangRuas" component={AboutScreen} />
         </> : null}
         {/* Login dan Registrasi ada di kedua kondisi. Tanpa navigationKey yang berganti, React Navigation
             mempertahankan route Login saat gerbang terbuka, sehingga pengguna tertahan di Login setelah

@@ -42,7 +42,7 @@ describe('pemetaan respons RUAS v1.0.0', () => {
     expect(incidentFrom({ ...incident, status: 'expired' })).toMatchObject({ active: false, statusTone: 'aged' });
     // Hijau tidak dipakai untuk status kejadian: di RUAS hijau berarti aman.
     expect(incidentFrom({ ...incident, status: 'verified' })).toMatchObject({ statusTone: 'primarySolid' });
-    expect(incidentFrom({ ...incident, status: 'resolved' })).toMatchObject({ statusTone: 'muted' });
+    expect(incidentFrom({ ...incident, status: 'resolved' })).toMatchObject({ statusTone: 'success' });
     expect(incidentFrom({ ...incident, status: 'disputed' }).statusTone).toBe('warning');
     expect(() => incidentFrom({ id: 'x' })).toThrow('tidak valid');
   });

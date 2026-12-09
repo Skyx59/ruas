@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 
 from src.middleware.errors import ErrorResponse
 from src.modules.identity.api_keys import require_api_key
@@ -8,6 +9,7 @@ from src.modules.identity.constants import SCOPE_CERTIFICATIONS_WRITE
 from src.modules.identity.dependencies import CurrentUser
 from src.modules.identity.models import ApiClient
 
+from .constants import GUIDE_PDF_PATH, GUIDE_PDF_VERSION
 from .models import CertificationResult, CertificationSubmit, CredibilityProfile, Guide, ReportQuota
 from .service import CredibilityService, Recording, progress_for
 
@@ -38,6 +40,16 @@ def my_credibility(request: Request, service: Service, user: CurrentUser) -> Cre
 def certification_guide(service: Service) -> Guide:
     """Current guide version and PDF used for reporter certification."""
     return service.guide()
+
+
+@router.get("/guide/pdf", response_class=FileResponse,
+            responses={200: {"content": {"application/pdf": {}}, "description": "Panduan Pelaporan RUAS (PDF)"}})
+def certification_guide_pdf() -> FileResponse:
+    """The reporting guide bundled with the core (version 1.0). Point RUAS_CERTIFICATION_GUIDE_URL
+    at this endpoint to use it."""
+    return FileResponse(GUIDE_PDF_PATH, media_type="application/pdf",
+                        filename=f"panduan-pelaporan-ruas-{GUIDE_PDF_VERSION}.pdf",
+                        headers={"Cache-Control": "public, max-age=3600"})
 
 
 @router.post(

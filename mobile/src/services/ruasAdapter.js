@@ -10,9 +10,9 @@ export const incidentTypes = [
   { value: 'obstacle', label: 'Hambatan', filter: 'Hambatan' },
 ];
 export const severityLevels = [
-  { value: 'low', label: 'Ringan', tone: 'low', hint: 'Ringan: masih bisa dilewati dengan hati-hati.' },
-  { value: 'medium', label: 'Sedang', tone: 'medium', hint: 'Sedang: menutup sebagian lajur, kendaraan masih lewat.' },
-  { value: 'high', label: 'Berat', tone: 'high', hint: 'Berat: jalan tidak bisa dilewati. Hambatan berat dihindari dalam rekomendasi rute.' },
+  { value: 'low', label: 'Ringan', tone: 'low', hint: 'Masih bisa dilewati dengan hati-hati.' },
+  { value: 'medium', label: 'Sedang', tone: 'medium', hint: 'Sebagian lajur tertutup, kendaraan masih lewat.' },
+  { value: 'high', label: 'Berat', tone: 'high', hint: 'Jalan tidak bisa dilewati sama sekali.' },
 ];
 export const incidentStatus = {
   // Warna menandai kepastian dan masih-tidaknya bahaya. Hijau tidak dipakai: di RUAS hijau berarti aman.
@@ -21,7 +21,7 @@ export const incidentStatus = {
   confirmed: { label: 'Terkonfirmasi', tone: 'primary' },
   verified: { label: 'Terverifikasi', tone: 'primarySolid' },
   disputed: { label: 'Diperdebatkan', tone: 'warning' },
-  resolved: { label: 'Selesai', tone: 'muted' },
+  resolved: { label: 'Selesai', tone: 'success' },
   expired: { label: 'Kedaluwarsa', tone: 'aged' },
 };
 export const ACTIVE_STATUSES = ['unconfirmed', 'confirmed', 'verified', 'disputed'];
@@ -206,6 +206,7 @@ function routeOptionFrom(route, index) {
     reasons: route.reasons || [],
     hazards: route.hazards || [],
     passesClosure: route.passes_closure === true,
+    avoidsHazards: route.avoids_hazards === true,
     geometry: (route.geometry || []).map(toLatLng).filter(isCoordinate),
   };
 }
@@ -220,12 +221,22 @@ export function freshnessFrom(value = {}) {
 
 export function routeEvaluationFrom(value) {
   if (!Array.isArray(value?.routes)) throw invalid('rekomendasi rute');
+  const routes = value.routes.map(routeOptionFrom);
+  // Penanda untuk membandingkan alternatif: tercepat dan paling aman (hanya bila ada lebih dari satu rute).
+  if (routes.length > 1) {
+    const fastest = Math.min(...routes.map(route => route.etaSeconds));
+    const safest = Math.min(...routes.map(route => route.riskScore));
+    routes.forEach(route => {
+      route.fastest = route.etaSeconds === fastest;
+      route.safest = route.riskScore === safest && routes.some(other => other.riskScore > safest);
+    });
+  }
   return {
     mode: value.mode,
     preference: value.preference,
     departAt: value.depart_at,
     avoidedClosures: value.avoided_closures || 0,
-    routes: value.routes.map(routeOptionFrom),
+    routes,
     departureSuggestions: value.departure_suggestions ? value.departure_suggestions.map(item => ({
       departAt: item.depart_at, arrivalAt: item.arrival_at, riskScore: item.risk_score, riskLevel: item.risk_level, riskTone: riskTones[item.risk_level],
     })) : null,

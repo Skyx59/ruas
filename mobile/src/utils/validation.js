@@ -38,8 +38,8 @@ export function passwordStrength(password = '') {
   if (password.length < PASSWORD_MIN) return { level: 0, label: `Minimal ${PASSWORD_MIN} karakter` };
   const variety = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(pattern => pattern.test(password)).length;
   if (password.length >= 16 && variety >= 3) return { level: 3, label: 'Kuat' };
-  if (variety >= 2) return { level: 2, label: `Cukup kuat · minimal ${PASSWORD_MIN} karakter` };
-  return { level: 1, label: 'Lemah · tambahkan angka atau simbol' };
+  if (variety >= 2) return { level: 2, label: `Cukup kuat, minimal ${PASSWORD_MIN} karakter` };
+  return { level: 1, label: 'Lemah, tambahkan angka atau simbol' };
 }
 
 export function validateDisplayName(name) {

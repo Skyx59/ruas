@@ -31,9 +31,9 @@ export function TrustProgress({ progress, light = false }) {
       <AppText variant="tinyStrong" color={strong}>Menuju {tierLabels[progress.nextLevel]}</AppText>
       <AppText variant="tiny" color={text}>{Math.min(progress.supportedReports, progress.supportedRequired)} dari {progress.supportedRequired} laporan terdukung</AppText>
     </View>
-    <ProgressBar value={progress.supportedReports} max={progress.supportedRequired} color={theme.colors.yellow} track={light ? 'rgba(255,255,255,0.2)' : theme.colors.border} />
+    <ProgressBar value={progress.supportedReports} max={progress.supportedRequired} color={light ? '#7FD4A6' : theme.colors.success} track={light ? 'rgba(255,255,255,0.2)' : theme.colors.border} />
     <AppText variant="tiny" color={over ? (light ? '#FFC2C8' : theme.colors.danger) : text}>
-      Laporan terbantah {percent(progress.refutedRatio)} · batas di bawah {percent(progress.refutedMax)}
+      Laporan terbantah {percent(progress.refutedRatio)}, batasnya di bawah {percent(progress.refutedMax)}
     </AppText>
   </View>;
 }

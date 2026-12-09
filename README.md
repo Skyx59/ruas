@@ -7,7 +7,7 @@ RUAS membantu warga memilih perjalanan yang lebih aman berdasarkan kondisi jalan
 
 | Bagian | Isi |
 | --- | --- |
-| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. Termasuk foto laporan, antrean moderasi, dan `/environment/floods`. 404 tes lulus |
+| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. Termasuk foto laporan, antrean moderasi, `/environment/floods`, rute memutar yang menghindari kejadian, dan PDF Panduan Pelaporan. 407 tes lulus |
 | Gateway (`backend/gateway/`) | Nginx dengan rate limit per IP asli (`CF-Connecting-IP`): 10 request/detik untuk `/api/`, 12 request/menit untuk `/api/routes/evaluate`. Batas lewat menjawab `429` JSON dengan `Retry-After` |
 | Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat Partner API LumiSeal `/v1` (sesi mitra dengan API key), di luar STB: pengguna menjelaskan materi ke siswa virtual, LumiSeal menilai, dan skor `overall` ≥ 75 berarti lulus. 45 tes lulus |
 | Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). Klien API terpusat di `src/services/ApiService.js`. 86 tes Jest lulus |

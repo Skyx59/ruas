@@ -453,3 +453,20 @@ def test_departure_suggestions_are_empty_when_no_hour_is_safer(world):
     body = world.evaluate(world.account("plus", plus=True)).json()
     assert body["departure_suggestions"] == []
     assert body["departure_note"] == "Tidak ada jam berangkat dalam 3 jam berikutnya dengan risiko lebih rendah."
+
+
+def test_single_route_through_an_incident_gets_an_alternative_around_it(world):
+    world.ors.direction_responses = [{"type": "FeatureCollection", "features": [DIRECT]},
+                                     {"type": "FeatureCollection", "features": [DIRECT, DETOUR]}]
+    world.report(world.account("pelapor"), A[0], 107.6150, "flood", "medium")
+    body = world.evaluate(preference="safest").json()
+    calls = world.ors.directions_calls()
+    assert len(calls) == 2 and "alternative_routes" in calls[1].body
+    assert len(calls[1].body["options"]["avoid_polygons"]["coordinates"]) == 1
+    assert [(r["eta_seconds"], r["avoids_hazards"]) for r in body["routes"]] == [(780.0, True), (600.0, False)]
+    assert body["routes"][1]["reasons"][0] == "Melewati banjir sedang (belum terkonfirmasi)."
+
+
+def test_routes_without_incidents_are_not_asked_again(world):
+    world.evaluate()
+    assert len(world.ors.directions_calls()) == 1

@@ -7,7 +7,7 @@ import Logo from './Logo';
 // Splash native (app.json, plugin expo-splash-screen) menampilkan logo diam di tengah layar.
 // Komponen ini mulai dari bingkai yang sama, lalu: logo memantul naik, garis rute kuning
 // (huruf R) tergambar dari titik awal lewat titik singgah ke tujuan; cincin singgah dan titik
-// tujuan berdenyut saat dilewati garis (lihat Logo.js); nama dan slogan muncul, lalu layar memudar.
+// tujuan berdenyut saat dilewati garis (lihat Logo.js); nama muncul, lalu layar memudar.
 const LOGO_SIZE = 94; // ukuran kotak logo di splash native (imageWidth 120 x 800/1024)
 const DURATION = { pop: 420, trace: 650, text: 380, hold: 250, fade: 300 };
 
@@ -55,15 +55,13 @@ export default function AnimatedSplash({ ready, onFinish }) {
   const translateY = lift.interpolate({ inputRange: [0, 1], outputRange: [0, -40] });
   const scale = lift.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.12, 1] });
   return <Animated.View style={[StyleSheet.absoluteFill, styles.container, { opacity: fade }]} onLayout={() => SplashScreen.hideAsync().catch(() => {})}
-    accessibilityRole="image" accessibilityLabel="RUAS, kenali jalan, tentukan arah">
+    accessibilityRole="image" accessibilityLabel="RUAS">
     <Animated.View style={{ transform: [{ translateY }, { scale }] }}><Logo size={LOGO_SIZE} trace={trace} /></Animated.View>
     <Animated.Text style={[styles.title, { opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [12, -24] }) }] }]}>RUAS</Animated.Text>
-    <Animated.Text style={[styles.tagline, { opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [12, -20] }) }] }]}>Kenali jalan, tentukan arah.</Animated.Text>
   </Animated.View>;
 }
 
 const styles = StyleSheet.create({
   container: { backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   title: { marginTop: 18, fontFamily: theme.fonts.bold, fontSize: 30, letterSpacing: 4, color: theme.colors.dark },
-  tagline: { marginTop: 4, fontFamily: theme.fonts.regular, fontSize: 13, color: theme.colors.muted },
 });
