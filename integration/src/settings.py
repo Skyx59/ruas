@@ -18,7 +18,9 @@ class Settings(BaseModel):
     core_api_key: SecretStr | None = None
     """API key jenis integrasi dari core (cakupan certifications:write)."""
     lumiseal_base_url: str | None = Field(default=None, pattern=URL_PATTERN)
-    """API LumiSeal, misalnya https://navyseal.stei.site/api. Endpoint yang dipakai tanpa API key."""
+    """API LumiSeal, misalnya https://navyseal.stei.site/api."""
+    lumiseal_api_key: SecretStr | None = None
+    """API key mitra dari LumiSeal untuk Partner API /v1 (header X-API-Key)."""
     outbound_enabled: bool = True
     """False makes every upstream behave as unreachable (used by tests)."""
 
@@ -33,4 +35,5 @@ class Settings(BaseModel):
             core_base_url=(os.environ.get("RUAS_CORE_BASE_URL") or DEFAULT_CORE_BASE_URL).rstrip("/"),
             core_api_key=secret("RUAS_INTEGRATION_API_KEY"),
             lumiseal_base_url=(os.environ.get("LUMISEAL_BASE_URL") or "").rstrip("/") or None,
+            lumiseal_api_key=secret("LUMISEAL_API_KEY"),
         )

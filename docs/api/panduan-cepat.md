@@ -249,7 +249,7 @@ curl -X POST -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BOD
 ## I. Sertifikasi lewat layanan integrasi (token RUAS yang sama)
 
 ```sh
-# 42. Buka sesi; respons memuat id sesi dan pertanyaan pembuka murid AI LumiSeal
+# 42. Buka sesi mitra LumiSeal; respons memuat session_id (psess_...) dan expires_at, transkrip masih kosong
 curl -X POST -H "Authorization: Bearer <TOKEN>" "https://antislop-int.stei.fun/api/certifications/sessions"
 
 # 43. Kirim penjelasan (1–1.000 karakter); respons memuat pertanyaan lanjutan

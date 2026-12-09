@@ -32,7 +32,7 @@ class UpstreamError(Exception):
 
 
 def send_json(method: str, url: str, *, params: dict[str, Any] | None = None, body: Any = None,
-              headers: dict[str, str] | None = None) -> Any:
+              headers: dict[str, str] | None = None, timeout: float = HTTP_TIMEOUT_SECONDS) -> Any:
     """One JSON request with the standard library."""
     full_url = f"{url}?{urlencode(params)}" if params else url
     data = json.dumps(body).encode() if body is not None else None
@@ -41,7 +41,7 @@ def send_json(method: str, url: str, *, params: dict[str, Any] | None = None, bo
         **({"Content-Type": "application/json"} if data is not None else {}), **(headers or {}),
     })
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with urlopen(request, timeout=timeout) as response:
             return json.loads(response.read())
     except HTTPError as exc:
         try:

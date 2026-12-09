@@ -9,7 +9,7 @@ RUAS membantu warga memilih perjalanan yang lebih aman berdasarkan kondisi jalan
 | --- | --- |
 | Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. Termasuk foto laporan, antrean moderasi, dan `/environment/floods`. 404 tes lulus |
 | Gateway (`backend/gateway/`) | Nginx dengan rate limit per IP asli (`CF-Connecting-IP`): 10 request/detik untuk `/api/`, 12 request/menit untuk `/api/routes/evaluate`. Batas lewat menjawab `429` JSON dengan `Retry-After` |
-| Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat LumiSeal, di luar STB: pengguna menjelaskan materi ke siswa virtual, LumiSeal menilai, dan skor `overall` ≥ 75 berarti lulus. 32 tes lulus |
+| Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat Partner API LumiSeal `/v1` (sesi mitra dengan API key), di luar STB: pengguna menjelaskan materi ke siswa virtual, LumiSeal menilai, dan skor `overall` ≥ 75 berarti lulus. 45 tes lulus |
 | Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). Klien API terpusat di `src/services/ApiService.js`. 86 tes Jest lulus |
 
 Mitra: [LumiSeal](docs/integration/lumiseal.md) dipakai untuk sertifikasi, dan [TrainTracker](docs/integration/traintracker.md) (`/partners/outdoor-profile`) untuk saran jam lari aman. Kelompok TrainTracker memakai Risk API RUAS.
@@ -68,7 +68,7 @@ Tanpa Docker dan tes: lihat [README core service](backend/core-service/README.md
 
 ## Menjalankan layanan integrasi
 
-Dari `integration/`. Isi `RUAS_INTEGRATION_API_KEY` dengan API key jenis `integrasi` yang dibuat ADMIN di core (`POST /api/admin/api-keys`).
+Dari `integration/`. Isi `RUAS_INTEGRATION_API_KEY` dengan API key jenis `integrasi` yang dibuat ADMIN di core (`POST /api/admin/api-keys`), dan `LUMISEAL_API_KEY` dengan API key mitra dari kelompok LumiSeal.
 
 ```sh
 cd integration

@@ -40,6 +40,7 @@ class CertificationSession(BaseModel):
     max_explanations: int
     min_explanations_to_finish: int
     created_at: datetime
+    expires_at: datetime = Field(description="The session ends at LumiSeal after this time; start a new one then")
 
 
 class MessageRequest(BaseModel):
@@ -49,7 +50,7 @@ class MessageRequest(BaseModel):
 
 
 class Feedback(BaseModel):
-    """LumiSeal's assessment, shown to the reporter. Only `overall` is sent to the core."""
+    """LumiSeal's assessment, shown to the reporter. Only the score is sent to the core."""
 
     overall: float
     conceptual_accuracy: float | None
@@ -57,6 +58,7 @@ class Feedback(BaseModel):
     clarity: float | None
     use_of_examples: float | None
     misconceptions: list[str]
+    misconception_codes: list[str] = Field(description="Key concepts LumiSeal flagged (incident_type, severity); feedback only")
     concepts_to_improve: list[str]
     recommendations: list[str]
 

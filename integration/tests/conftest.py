@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +14,7 @@ from src.settings import Settings
 CORE = "https://core.test/api"
 INTEGRATION_KEY = "ruas_integration_test_key"
 LUMISEAL = "https://lumiseal.test/api"
+LUMISEAL_KEY = "ls_test_key"
 
 
 class FakeCore:
@@ -66,27 +67,61 @@ class FakeCore:
 
 
 class FakeLumiSeal:
-    """Stands in for the LumiSeal HTTP API (send_json signature), shaped like its OpenAPI 0.3.0."""
+    """Stands in for LumiSeal's partner API /v1 (send_json signature), shaped like OpenAPI 0.4.0
+    and the responses observed on 9 December 2026."""
 
     def __init__(self):
         self.calls = []
+        self.sessions = {}
         self.overall = 82
+        self.codes = ["severity"]
         self.down = False
+        self.status = None         # HTTP status to answer every call with, e.g. 401 or 429
 
-    def __call__(self, method, url, params=None, body=None, headers=None):
-        self.calls.append(SimpleNamespace(method=method, url=url, body=body))
+    def __call__(self, method, url, params=None, body=None, headers=None, timeout=None):
+        self.calls.append(SimpleNamespace(method=method, url=url, body=body, headers=headers or {}))
         if self.down:
             raise UpstreamError("TimeoutError")
-        for message in body["messages"]:
-            assert {"id", "sender", "text", "createdAt"} <= set(message), message
-        if url.endswith("/student/reply"):
-            turn = sum(1 for m in body["messages"] if m["sender"] == "user")
-            return {"text": f"Pertanyaan Lumi ke-{turn + 1}?", "replyType": "probe-deeper" if turn else "clarify"}
-        if url.endswith("/assessment/evaluate"):
-            return {"overall": self.overall, "conceptualAccuracy": 80, "completeness": 75, "clarity": 90, "useOfExamples": 70,
-                    "misconceptions": ["Ringan dan sedang masih tertukar."], "conceptsToImprove": ["Contoh hambatan berat."],
-                    "recommendations": ["Tambahkan contoh nyata."]}
+        if self.status:
+            raise UpstreamError(f"HTTP {self.status}", self.status, {"error": "Ditolak."})
+        assert (headers or {}).get("X-API-Key") == LUMISEAL_KEY
+        path = url.removeprefix(LUMISEAL)
+        now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        if path == "/v1/sessions":
+            session = {"id": f"psess_{uuid.uuid4()}", "partnerKeyId": "key_test", **body, "hasCallback": False,
+                       "status": "pending", "sessionUrl": "https://lumiseal.test/partner-session/x", "isExpired": False,
+                       "expiresAt": (datetime.now(UTC) + timedelta(minutes=body["expiresInMinutes"])).isoformat(),
+                       "createdAt": now, "updatedAt": now, "messages": [], "assessment": None, "score": None,
+                       "misconceptionCodes": []}
+            self.sessions[session["id"]] = session
+            return {"session": session}
+        session_id, _, action = path.removeprefix("/v1/sessions/").partition("/")
+        session = self.sessions.get(session_id)
+        if session is None:
+            raise UpstreamError("HTTP 404", 404, {"error": "Partner session not found."})
+        if action == "reply":
+            if session["status"] != "pending":
+                raise UpstreamError("HTTP 409", 409, {"error": "Partner session is no longer pending."})
+            turn = sum(1 for m in session["messages"] if m["sender"] == "user")
+            reply = {"text": f"Pertanyaan Lumi ke-{turn + 1}?", "replyType": "probe-deeper"}
+            session["messages"] += [
+                {"id": f"msg_{uuid.uuid4()}", "sender": "user", "text": body["text"], "createdAt": now},
+                {"id": f"msg_{uuid.uuid4()}", "sender": "student", **reply, "createdAt": now},
+            ]
+            return {"reply": reply, "session": session}
+        if action == "complete":
+            if session["status"] == "pending":
+                session.update(status="completed", completedAt=now, score=self.overall, misconceptionCodes=self.codes,
+                               assessment={"overall": self.overall, "conceptualAccuracy": 80, "completeness": 75,
+                                           "clarity": 90, "useOfExamples": 70,
+                                           "misconceptions": ["Ringan dan sedang masih tertukar."],
+                                           "conceptsToImprove": ["Contoh hambatan berat."],
+                                           "recommendations": ["Tambahkan contoh nyata."]})
+            return {"session": session, "webhookDelivery": {"attempted": False, "ok": True}}
         raise AssertionError(f"unexpected LumiSeal call {method} {url}")
+
+    def lumiseal_calls(self, suffix):
+        return [call for call in self.calls if call.url.endswith(suffix)]
 
 
 @pytest.fixture
@@ -108,7 +143,7 @@ def world(settings):
         service = client.app.state.certifications
         service.core.send = core
         service.core.api_key = INTEGRATION_KEY
-        service.lumiseal = LumiSealAdapter(LUMISEAL, lumiseal)
+        service.lumiseal = LumiSealAdapter(LUMISEAL, LUMISEAL_KEY, lumiseal)
 
         def user(**certification):
             token, user_id = core.token_for()

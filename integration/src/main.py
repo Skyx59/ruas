@@ -26,8 +26,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.session_store.initialize()
         # Configuration gaps go to the operator log, not to the public health response.
         service: CertificationService = app.state.certifications
-        if not service.lumiseal.configured:
+        if not service.lumiseal.base_url:
             logger.warning("LUMISEAL_BASE_URL is empty; certification sessions answer 503 CONTRACT_UNAVAILABLE")
+        if not service.lumiseal.api_key:
+            logger.warning("LUMISEAL_API_KEY is empty; certification sessions answer 503 CONTRACT_UNAVAILABLE")
         if not service.core.api_key:
             logger.warning("RUAS_INTEGRATION_API_KEY is empty; results cannot be forwarded to the core")
         logger.info("RUAS integration service ready")
@@ -36,7 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="RUAS Integration Service",
         version="1.0.0",
-        description="Reporter certification for RUAS: the reporter teaches the RUAS reporting guide to LumiSeal's AI student, and LumiSeal's score is recorded in the RUAS core. Runs outside the STB.",
+        description="Reporter certification for RUAS: the reporter teaches the RUAS reporting guide to LumiSeal's AI student in a LumiSeal partner session, and LumiSeal's score is recorded in the RUAS core. Runs outside the STB.",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         redoc_url=None,
@@ -48,7 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_store = SessionStore(settings.db_path)
     app.state.certifications = CertificationService(
         CoreClient(settings.core_base_url, settings.core_api_key.get_secret_value() if settings.core_api_key else None, send),
-        LumiSealAdapter(settings.lumiseal_base_url, send),
+        LumiSealAdapter(settings.lumiseal_base_url,
+                        settings.lumiseal_api_key.get_secret_value() if settings.lumiseal_api_key else None, send),
         app.state.session_store,
     )
     register_error_handlers(app)
