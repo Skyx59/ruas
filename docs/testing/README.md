@@ -7,7 +7,7 @@ Pemeriksaan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker D
 | Bagian | Perintah | Hasil |
 | --- | --- | --- |
 | Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **404 lulus**, 0 gagal |
-| Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **32 lulus**, 0 gagal |
+| Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **45 lulus**, 0 gagal |
 | Mobile | `cd mobile && npm test` | **86 lulus** (8 suite), 0 gagal |
 | Bundle Android | `npx expo export --platform android` | Lulus (1.800 modul) |
 | Konfigurasi Expo | `npx expo config` dengan dan tanpa `GOOGLE_MAPS_ANDROID_API_KEY` | Key masuk ke konfigurasi Android hanya bila diisi, dan tidak tampil di konfigurasi publik |
@@ -41,10 +41,10 @@ Tes memakai SQLite dan direktori foto sementara, serta tiruan untuk sumber ekste
 | File | Tes | Cakupan |
 | --- | --- | --- |
 | `test_health.py` | 3 | Health hanya `{"status": "ok"}`, konfigurasi kosong dicatat di log, daftar endpoint |
-| `test_lumiseal_adapter.py` | 12 | Bentuk request `/student/reply` dan `/assessment/evaluate`, `CONTRACT_UNAVAILABLE` bila URL kosong, 503 saat jaringan atau 5xx, 502 saat 4xx atau respons tidak valid |
-| `test_sessions.py` | 17 | Validasi token lewat core, cek sertifikasi (409), pakai ulang sesi, pemilik sesi, batas pesan, minimal penjelasan sebelum selesai, skor `overall` diteruskan ke core, lulus dan tidak lulus (ambang 75) |
+| `test_lumiseal_adapter.py` | 21 | Partner API `/v1`: header `X-API-Key`, body `POST /v1/sessions`, pemetaan transkrip, skor, dan `misconceptionCodes`; `CONTRACT_UNAVAILABLE` bila URL atau key kosong; 503 saat jaringan, 5xx, atau kuota habis; 502 saat key ditolak atau respons tidak valid; 409 saat sesi berakhir di LumiSeal |
+| `test_sessions.py` | 21 | Validasi token lewat core, cek sertifikasi (409), sesi mitra tanpa identitas pelapor, pakai ulang sampai kedaluwarsa, pemilik sesi, batas pesan, sesi kedaluwarsa, minimal penjelasan, skor diteruskan ke core, lulus dan tidak lulus (ambang 75), finish ulang setelah core gagal memakai skor yang sama |
 
-LumiSeal di tes adalah tiruan tingkat HTTP yang mengikuti kontrak terdokumentasi ([lumiseal.md](../integration/lumiseal.md)). Adapter juga dicoba sekali ke LumiSeal asli (lihat di bawah).
+LumiSeal di tes adalah tiruan tingkat HTTP Partner API `/v1` yang mengikuti kontrak terdokumentasi ([lumiseal.md](../integration/lumiseal.md)). Alur juga dicoba ke LumiSeal asli (lihat di bawah).
 
 ## Mobile (Jest)
 
@@ -74,7 +74,7 @@ Core lewat gateway Nginx di port 18080 (Docker lokal), layanan integrasi lokal d
 | Rate limit `/api/routes/evaluate` | 7 request lolos (12/menit, burst 6), berikutnya `429` JSON dengan `Retry-After: 5` |
 | Rate limit umum `/api/` | 41 request lolos (10/detik, burst 40), berikutnya `429` JSON |
 | Pembuatan API key integrasi | Lulus |
-| Sertifikasi lewat LumiSeal asli | Sesi dibuka, penjelasan dikirim, dinilai `overall` 77, lulus, tingkat akun menjadi tersertifikasi |
+| Sertifikasi lewat Partner API LumiSeal `/v1` asli (stack terpisah, port 18080 dan 8100) | Sesi mitra `psess_...` dibuat (`201`), memulai lagi memakai sesi yang sama (`200`), dua penjelasan dibalas Lumi, selesai dengan skor 75, lulus, tingkat akun di core menjadi tersertifikasi; selesai kedua `409`. Adapter: `complete` diulang mengembalikan skor sama, reply setelah selesai `409` |
 | Fase 6 (5 Desember) | Checkout QRIS tiruan, webhook salah `401`, webhook valid mengaktifkan Plus, `/developer/usage` tanpa key `401` |
 
 ## Uji fungsional

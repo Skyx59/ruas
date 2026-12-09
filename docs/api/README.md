@@ -124,7 +124,7 @@ Base URL `https://antislop-int.stei.fun/api`, memakai token RUAS yang sama. Deta
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/api/health` | Publik | `{"status": "ok"}` |
-| POST `/api/certifications/sessions` | Token RUAS | Membuka sesi sertifikasi dengan pertanyaan pembuka murid AI LumiSeal |
+| POST `/api/certifications/sessions` | Token RUAS | Membuka sesi mitra LumiSeal (ID `psess_...`, transkrip kosong, `expires_at`); sesi aktif yang belum kedaluwarsa dipakai ulang (`200`) |
 | GET `/api/certifications/sessions/{id}` | Token RUAS, pemilik | Sesi dan transkrip |
 | POST `/api/certifications/sessions/{id}/messages` | Token RUAS, pemilik | `{text}` → pertanyaan lanjutan LumiSeal |
 | POST `/api/certifications/sessions/{id}/finish` | Token RUAS, pemilik | Penilaian LumiSeal; skor `overall` diteruskan ke `POST /credibility/certifications`. Lulus bila minimal 75 |

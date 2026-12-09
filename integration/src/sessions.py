@@ -10,10 +10,13 @@ from pathlib import Path
 @dataclass(frozen=True)
 class SessionRecord:
     session_id: str
+    """ID sesi mitra dari LumiSeal (psess_...), juga dikirim ke core sebagai session_id."""
     user_id: str
     guide_version: str
     status: str
     messages: list[dict]
+    session_url: str | None
+    expires_at: datetime
     created_at: datetime
     updated_at: datetime
     completed_at: datetime | None
@@ -36,11 +39,12 @@ def connection_to(path: Path) -> Iterator[sqlite3.Connection]:
 
 
 class SessionStore:
-    """Certification sessions: owner, guide version, status, and the teaching transcript.
+    """Certification sessions: owner, guide version, status, and a copy of the transcript.
 
-    LumiSeal keeps nothing between calls, so the transcript lives here and is sent whole each
-    time. The score is not stored here: the core records the result (score, pass, session ID,
-    guide version).
+    LumiSeal keeps the partner session and its transcript; the copy here lets the owner read the
+    session without spending LumiSeal quota, and records which RUAS account owns which LumiSeal
+    session (LumiSeal only gets a random participant reference). The score is not stored here:
+    the core records the result.
     """
 
     def __init__(self, db_path: Path) -> None:
@@ -51,12 +55,14 @@ class SessionStore:
         with connection_to(self.db_path) as connection:
             connection.execute(
                 """
-                CREATE TABLE IF NOT EXISTS teaching_sessions (
+                CREATE TABLE IF NOT EXISTS certification_sessions (
                     session_id TEXT PRIMARY KEY NOT NULL,
                     user_id TEXT NOT NULL,
                     guide_version TEXT NOT NULL,
                     status TEXT NOT NULL CHECK (status IN ('active', 'completed')),
                     messages TEXT NOT NULL,
+                    session_url TEXT,
+                    expires_at TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     completed_at TEXT
@@ -64,13 +70,13 @@ class SessionStore:
                 """
             )
             connection.execute(
-                "CREATE INDEX IF NOT EXISTS teaching_sessions_user "
-                "ON teaching_sessions (user_id, guide_version, status, updated_at)"
+                "CREATE INDEX IF NOT EXISTS certification_sessions_user "
+                "ON certification_sessions (user_id, guide_version, status, expires_at)"
             )
 
     def check_readable(self) -> None:
         with connection_to(self.db_path) as connection:
-            connection.execute("SELECT 1 FROM teaching_sessions LIMIT 1").fetchall()
+            connection.execute("SELECT 1 FROM certification_sessions LIMIT 1").fetchall()
 
     @staticmethod
     def _record(row: sqlite3.Row | None) -> SessionRecord | None:
@@ -78,56 +84,53 @@ class SessionStore:
             return None
         return SessionRecord(
             session_id=row["session_id"], user_id=row["user_id"], guide_version=row["guide_version"],
-            status=row["status"], messages=json.loads(row["messages"]), created_at=_parse(row["created_at"]),
+            status=row["status"], messages=json.loads(row["messages"]), session_url=row["session_url"],
+            expires_at=_parse(row["expires_at"]), created_at=_parse(row["created_at"]),
             updated_at=_parse(row["updated_at"]), completed_at=_parse(row["completed_at"]),
         )
 
     def add(self, record: SessionRecord) -> None:
         with connection_to(self.db_path) as connection:
             connection.execute(
-                "INSERT INTO teaching_sessions (session_id, user_id, guide_version, status, messages, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO certification_sessions (session_id, user_id, guide_version, status, messages, session_url, "
+                "expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (record.session_id, record.user_id, record.guide_version, record.status, json.dumps(record.messages),
-                 _stamp(record.created_at), _stamp(record.updated_at)),
+                 record.session_url, _stamp(record.expires_at), _stamp(record.created_at), _stamp(record.updated_at)),
             )
 
     def find(self, session_id: str) -> SessionRecord | None:
         with connection_to(self.db_path) as connection:
             return self._record(connection.execute(
-                "SELECT * FROM teaching_sessions WHERE session_id = ?", (session_id,)
+                "SELECT * FROM certification_sessions WHERE session_id = ?", (session_id,)
             ).fetchone())
 
-    def active_session(self, user_id: str, guide_version: str, since: datetime) -> SessionRecord | None:
-        """The latest active session of the account for this guide with activity since `since`."""
+    def active_session(self, user_id: str, guide_version: str, now: datetime) -> SessionRecord | None:
+        """The latest active, unexpired session of the account for this guide version."""
         with connection_to(self.db_path) as connection:
             return self._record(connection.execute(
-                "SELECT * FROM teaching_sessions WHERE user_id = ? AND guide_version = ? AND status = 'active' "
-                "AND updated_at >= ? ORDER BY updated_at DESC LIMIT 1",
-                (user_id, guide_version, _stamp(since)),
+                "SELECT * FROM certification_sessions WHERE user_id = ? AND guide_version = ? AND status = 'active' "
+                "AND expires_at > ? ORDER BY updated_at DESC LIMIT 1",
+                (user_id, guide_version, _stamp(now)),
             ).fetchone())
 
-    def append(self, session_id: str, expected_count: int, messages: list[dict], at: datetime) -> bool:
-        """Add messages if nobody else changed the transcript meanwhile. False on a concurrent change."""
+    def update_messages(self, session_id: str, messages: list[dict], at: datetime) -> None:
+        """Store LumiSeal's transcript. An older copy (fewer messages) never replaces a newer one."""
         with connection_to(self.db_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT messages, status FROM teaching_sessions WHERE session_id = ?", (session_id,)
+                "SELECT messages FROM certification_sessions WHERE session_id = ?", (session_id,)
             ).fetchone()
-            if row is None or row["status"] != "active":
-                return False
-            current = json.loads(row["messages"])
-            if len(current) != expected_count:
-                return False
+            if row is None or len(json.loads(row["messages"])) > len(messages):
+                return
             connection.execute(
-                "UPDATE teaching_sessions SET messages = ?, updated_at = ? WHERE session_id = ?",
-                (json.dumps(current + messages), _stamp(at), session_id),
+                "UPDATE certification_sessions SET messages = ?, updated_at = ? WHERE session_id = ?",
+                (json.dumps(messages), _stamp(at), session_id),
             )
-            return True
 
     def complete(self, session_id: str, at: datetime) -> None:
         with connection_to(self.db_path) as connection:
             connection.execute(
-                "UPDATE teaching_sessions SET status = 'completed', completed_at = COALESCE(completed_at, ?), updated_at = ? "
-                "WHERE session_id = ?",
+                "UPDATE certification_sessions SET status = 'completed', completed_at = COALESCE(completed_at, ?), "
+                "updated_at = ? WHERE session_id = ?",
                 (_stamp(at), _stamp(at), session_id),
             )

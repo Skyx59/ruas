@@ -16,6 +16,7 @@ def test_missing_configuration_is_logged_at_startup(settings, caplog):
         pass
     messages = " ".join(record.getMessage() for record in caplog.records)
     assert "LUMISEAL_BASE_URL is empty" in messages
+    assert "LUMISEAL_API_KEY is empty" in messages
     assert "RUAS_INTEGRATION_API_KEY is empty" in messages
 
 

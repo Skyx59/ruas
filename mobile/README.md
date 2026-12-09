@@ -102,7 +102,7 @@ Hanya sesi lari yang dinilai risikonya; olahraga luar ruangan lain diberi ketera
 
 ### Sertifikasi lewat LumiSeal
 
-Pelapor mengajari Lumi, murid AI LumiSeal, tentang Panduan Pelaporan RUAS. Layanan integrasi menyimpan transkrip, meneruskan tiap penjelasan ke LumiSeal, lalu meminta penilaian atas transkrip yang tersimpan di server dan meneruskan skor ke core. Aplikasi tidak pernah mengirim skor. Rincian di [docs/integration/lumiseal.md](../docs/integration/lumiseal.md).
+Pelapor mengajari Lumi, murid AI LumiSeal, tentang Panduan Pelaporan RUAS. Layanan integrasi membuka sesi mitra LumiSeal dengan API key RUAS, meneruskan tiap penjelasan ke sesi itu, lalu meminta LumiSeal menilai sesi dan meneruskan skornya ke core. Aplikasi tidak pernah mengirim skor. Rincian di [docs/integration/lumiseal.md](../docs/integration/lumiseal.md).
 
 ## Akun demo
 

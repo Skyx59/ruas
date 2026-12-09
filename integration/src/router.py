@@ -48,7 +48,7 @@ def health(request: Request) -> HealthResponse:
 )
 def start_session(response: Response, service: Service, token: Token) -> CertificationSession:
     """Start teaching the RUAS reporting guide to LumiSeal's AI student. The RUAS token is checked
-    with the core; the session opens with the student's first question."""
+    with the core, and a LumiSeal partner session is opened (empty transcript: the reporter starts)."""
     session, created = service.start(token)
     if not created:
         response.status_code = 200
@@ -70,6 +70,6 @@ def send_explanation(session_id: SessionId, payload: MessageRequest, service: Se
 
 @router.post("/certifications/sessions/{session_id}/finish", tags=["Certification"], responses=ERRORS)
 def finish_session(session_id: SessionId, service: Service, token: Token) -> FinishResult:
-    """Have LumiSeal assess the transcript, then record the score in the RUAS core, which decides
-    the result (pass at 75 or more). LumiSeal's feedback is returned with it."""
+    """Have LumiSeal score the session, then record the score in the RUAS core, which decides the
+    result (pass at 75 or more). LumiSeal's feedback is returned with it."""
     return service.finish(token, session_id)

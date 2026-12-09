@@ -4,7 +4,7 @@ RUAS, LumiSeal, dan TrainTracker adalah aplikasi independen dengan backend, data
 
 | Mitra | Arah | Dipakai untuk | Tempat integrasi | Status |
 | --- | --- | --- | --- | --- |
-| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Terhubung ke API LumiSeal 0.3.0 (`/student/reply`, `/assessment/evaluate`); diuji langsung 9 Desember 2026 |
+| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Terhubung ke Partner API LumiSeal `/v1` (sesi mitra dengan `X-API-Key`); diuji ujung ke ujung 9 Desember 2026 |
 | [TrainTracker](traintracker.md) | RUAS memakai TrainTracker | Jadwal luar ruangan dan ringkasan lari untuk Lari Aman | Langsung dari mobile dengan token pengguna | Terhubung ke Open Host Service TrainTracker (`GET /partners/outdoor-profile`) |
 | TrainTracker | TrainTracker memakai RUAS | Kondisi luar ruangan (cuaca dan risiko jalan) di aplikasi mereka | Core RUAS, header `X-API-Key` | Menunggu API key `mitra` setelah deploy v1.0.0 |
 | Kelompok lain | Kelompok lain memakai RUAS | Risk API (`GET /api/road-risks`) | Core RUAS, header `X-API-Key` | Tersedia; key dibuat ADMIN (jenis `mitra` 1.000 per hari, `bisnis` 50.000 per hari) |
