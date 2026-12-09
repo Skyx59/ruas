@@ -10,6 +10,8 @@ class Settings(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     db_path: Path = Path("data/ruas.sqlite3")
+    photo_dir: Path | None = None
+    """Direktori foto laporan (volume Docker terpisah). Bawaan: `photos/` di samping database."""
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     jwt_secret: SecretStr
     # Panduan sertifikasi pelapor (PDF untuk LumiSeal). Kosong = belum dikonfigurasi.
@@ -45,6 +47,7 @@ class Settings(BaseModel):
     def from_environment(cls) -> "Settings":
         return cls(
             db_path=Path(os.environ.get("RUAS_DB_PATH", "data/ruas.sqlite3")),
+            photo_dir=Path(os.environ["RUAS_PHOTO_DIR"]) if os.environ.get("RUAS_PHOTO_DIR") else None,
             log_level=os.environ.get("RUAS_LOG_LEVEL", "INFO").upper(),
             jwt_secret=SecretStr(os.environ.get("RUAS_JWT_SECRET", "")),
             certification_guide_version=os.environ.get("RUAS_CERTIFICATION_GUIDE_VERSION") or None,

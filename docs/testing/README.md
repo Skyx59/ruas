@@ -1,16 +1,17 @@
 # Laporan testing v1.0.0
 
-Pemeriksaan 5 Desember 2026 di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker Desktop (Engine 29.4.3). Semua tes dijalankan di komputer pengembangan. STB tidak diakses dan tidak ada deploy. Core RUAS, Mobile, dan bundle Android dijalankan ulang 9 Desember 2026 setelah aturan admin hanya memoderasi, radius saksi 300 m, `is_mine`, dan saran tempat saat mengetik.
+Pemeriksaan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker Desktop (Engine 29.4.3). Semua tes dijalankan di komputer pengembangan. STB tidak diakses dan tidak ada deploy. Putaran terakhir 9 Desember 2026, setelah rate limit gateway, `/environment/floods`, antrean moderasi, foto laporan (P2), sertifikasi LumiSeal, dan adapter TrainTracker `/partners/outdoor-profile`.
 
 ## Ringkasan
 
 | Bagian | Perintah | Hasil |
 | --- | --- | --- |
-| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **386 lulus**, 0 gagal |
-| Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **30 lulus**, 0 gagal |
-| Mobile | `cd mobile && npm test` | **72 lulus** (6 suite), 0 gagal |
-| Bundle Android | `npx expo export --platform android` | Lulus |
+| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **404 lulus**, 0 gagal |
+| Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **32 lulus**, 0 gagal |
+| Mobile | `cd mobile && npm test` | **86 lulus** (8 suite), 0 gagal |
+| Bundle Android | `npx expo export --platform android` | Lulus (1.800 modul) |
 | Konfigurasi Expo | `npx expo config` dengan dan tanpa `GOOGLE_MAPS_ANDROID_API_KEY` | Key masuk ke konfigurasi Android hanya bila diisi, dan tidak tampil di konfigurasi publik |
+| Docker Compose | `docker compose config` (dengan dan tanpa profil `tunnel`) | Valid; container `tunnel` hanya ada bila profil diaktifkan |
 
 ## Core RUAS (pytest)
 
@@ -21,52 +22,85 @@ Pemeriksaan 5 Desember 2026 di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14
 | `test_identity.py`, `test_identity_v1.py` | 35 | Login dan JWT (token rusak, akun nonaktif, leeway jam), peran dari database, batas login per IP dan per akun, profil, upgrade database v0.3.0 |
 | `test_auth_register.py` | 22 | Registrasi email, password, dan nama; duplikat; batas per IP; CLI pembuatan akun |
 | `test_auth_tokens.py` | 23 | Refresh bergilir, pemakaian ulang mencabut semua sesi, logout, masa sesi 30 hari, blokir saat login |
-| `test_account_additions.py` | 29 | Nama akun privat, ganti password (403, batas bersama login, pencabutan token), reset password CLI oleh ADMIN dengan log, daftar laporan per kejadian tanpa identitas untuk publik, data pelapor untuk ADMIN, progres Terpercaya, migrasi `refresh_tokens` |
+| `test_account_additions.py` | 29 | Nama akun privat, ganti password, reset password CLI oleh ADMIN dengan log, daftar laporan per kejadian tanpa identitas untuk publik, data pelapor untuk ADMIN, progres Terpercaya, migrasi `refresh_tokens` |
 | `test_admin.py`, `test_api_keys.py` | 38 | Blokir akun, log moderasi, API key (jenis, cakupan, kuota harian WIB, pencabutan) |
+| `test_moderation_queue.py` | 4 | `/admin/moderation-queue`: kejadian diperdebatkan, akun berisiko (ambang rasio terbantah dan minimal laporan), hanya ADMIN |
 | `test_client_ip.py` | 16 | IP klien dari header proxy tepercaya saja |
-| `test_incidents.py`, `test_incident_status.py` | 74 | Penggabungan 150 m, masa berlaku, urutan status 1–8, konfirmasi, batas per tingkat, moderasi spam, keputusan ADMIN, laporan bersamaan, radius saksi 300 m untuk laporan dan konfirmasi (jarak, akurasi GPS), ADMIN tidak bisa melapor atau mengonfirmasi, `is_mine` |
+| `test_incidents.py`, `test_incident_status.py` | 74 | Penggabungan 150 m, masa berlaku, urutan status 1–8, konfirmasi, batas per tingkat, moderasi spam, keputusan ADMIN, laporan bersamaan, radius saksi 300 m, ADMIN tidak bisa melapor atau mengonfirmasi, `is_mine` |
+| `test_photos.py` | 11 | Unggah foto JPEG ≤ 500 KB oleh pemilik laporan, 403/404/409/413/415, batas total penyimpanan (507), baca publik, `has_photo`, foto dihapus saat spam dan dipangkas saat kejadian selesai |
 | `test_reporting_profile.py` | 15 | Riwayat dan statistik milik sendiri, privasi pemilik di endpoint publik |
 | `test_credibility.py` | 32 | Aturan tingkat dan bobot, sertifikasi (lulus, idempoten, 24 jam, versi panduan, akun ADMIN ditolak), terdukung dan terbantah |
-| `test_environment.py` | 18 | Open-Meteo dan PetaBencana dengan cache, fallback cache lama, bukti banjir untuk `verified` |
-| `test_routes.py` | 31 | Adapter ORS, saran tempat (ORS autocomplete, cache), fitur pribadi ditolak untuk ADMIN, risiko kejadian dan cuaca per jam melintas, jalan tertutup, preferensi, rute tersimpan per paket, peringatan Plus, lari aman, Risk API dan kuota, saran jam berangkat |
+| `test_environment.py` | 21 | Open-Meteo dan PetaBencana dengan cache, fallback cache lama, bukti banjir untuk `verified`, `/environment/floods` (radius, `stale`, 503 sebelum data pertama) |
+| `test_routes.py` | 31 | Adapter ORS, saran tempat, fitur pribadi ditolak untuk ADMIN, risiko kejadian dan cuaca per jam melintas, jalan tertutup, preferensi, rute tersimpan per paket, peringatan Plus, lari aman, Risk API dan kuota, saran jam berangkat |
 | `test_billing.py` | 25 | Checkout QRIS tiruan, ADMIN tidak bisa berlangganan, tanda tangan webhook, idempoten dan bersamaan, QR kedaluwarsa, perpanjangan tanpa tumpuk, status final, `/developer/usage` |
 
-Tes memakai SQLite sementara dan tiruan untuk sumber eksternal (ORS, Open-Meteo, PetaBencana). Tidak ada request ke layanan pihak ketiga.
+Tes memakai SQLite dan direktori foto sementara, serta tiruan untuk sumber eksternal (ORS, Open-Meteo, PetaBencana). Tidak ada request ke layanan pihak ketiga.
 
 ## Layanan integrasi (pytest)
 
 | File | Tes | Cakupan |
 | --- | --- | --- |
 | `test_health.py` | 3 | Health hanya `{"status": "ok"}`, konfigurasi kosong dicatat di log, daftar endpoint |
-| `test_lumiseal_adapter.py` | 4 | Adapter menjawab `CONTRACT_UNAVAILABLE` saat belum dikonfigurasi maupun sudah dikonfigurasi |
-| `test_sessions.py` | 16 | Validasi token lewat core, cek sertifikasi (409), pakai ulang sesi, pemilik sesi, penerusan hasil |
-| `test_webhook.py` | 7 | Verifikasi tanda tangan, sesi tidak dikenal, penerusan ke core, core tidak tersedia (503) |
+| `test_lumiseal_adapter.py` | 12 | Bentuk request `/student/reply` dan `/assessment/evaluate`, `CONTRACT_UNAVAILABLE` bila URL kosong, 503 saat jaringan atau 5xx, 502 saat 4xx atau respons tidak valid |
+| `test_sessions.py` | 17 | Validasi token lewat core, cek sertifikasi (409), pakai ulang sesi, pemilik sesi, batas pesan, minimal penjelasan sebelum selesai, skor `overall` diteruskan ke core, lulus dan tidak lulus (ambang 75) |
 
-Tiruan LumiSeal hanya ada di tes untuk menguji alur. Itu bukan kontrak LumiSeal.
+LumiSeal di tes adalah tiruan tingkat HTTP yang mengikuti kontrak terdokumentasi ([lumiseal.md](../integration/lumiseal.md)). Adapter juga dicoba sekali ke LumiSeal asli (lihat di bawah).
 
 ## Mobile (Jest)
 
 | File | Cakupan |
 | --- | --- |
-| `apiClients.test.js` | Base URL dan path aman, query, form, 204, pemetaan error ke Bahasa Indonesia, `Retry-After`, `CONTRACT_UNAVAILABLE`, jaringan gagal, timeout |
-| `authSession.test.js` | Refresh satu proses untuk banyak 401 bersamaan, token baru dipakai ulang tanpa refresh kedua, refresh sebelum kedaluwarsa, refresh ditolak menghapus sesi, jaringan gagal tidak menghapus sesi, pemulihan dari SecureStore |
-| `ruasAdapter.test.js` | Pemetaan kejadian (warna dan ikon status), rute (geometri, ETA, risiko), profil, laporan per kejadian dan `is_mine`, progres; login, registrasi dengan nama, logout, ganti password, laporan dan konfirmasi dengan posisi GPS, pesan penolakan radius dan akurasi, pesan admin hanya memoderasi, aturan saksi dan saran tempat, rute tersimpan, moderasi spam, dan blokir |
-| `geo.test.js` | Jarak haversine untuk memandu aturan saksi 300 m |
-| `validation.test.js` | Akun (email, password 12–128, nama), ganti password, laporan, rute, alasan moderasi, input lari, format angka dan cuaca |
-| `trainTracker.test.js` | Pemetaan token, program (luar dan dalam ruangan), jarak rata-rata dan pace, satuan ambigu tidak ditebak, cache saat tidak terjangkau, pesan 429, tautkan dan putuskan |
+| `apiClients.test.js` | Base URL dan path aman, query, form, multipart, 204, pemetaan error ke Bahasa Indonesia, `Retry-After`, `CONTRACT_UNAVAILABLE`, jaringan gagal, timeout |
+| `authSession.test.js` | Refresh satu proses untuk banyak 401 bersamaan, refresh sebelum kedaluwarsa, refresh ditolak menghapus sesi, jaringan gagal tidak menghapus sesi, pemulihan dari SecureStore |
+| `ruasAdapter.test.js` | Pemetaan kejadian, rute, profil, laporan per kejadian dan `is_mine`, progres; auth; laporan dan konfirmasi dengan posisi GPS; pesan radius dan akurasi; rute tersimpan; moderasi spam dan blokir; antrean moderasi (diperdebatkan dan akun berisiko) |
+| `integrationClient.test.js` | Mulai sesi dengan token RUAS, pemetaan transkrip, penjelasan dikirim tanpa skor dari aplikasi, hasil memuat keputusan core dan masukan LumiSeal, respons tanpa transkrip ditolak |
+| `trainTracker.test.js` | Token login, `/partners/outdoor-profile` dengan contoh resmi, sesi luar ruangan berikutnya, jarak dan pace rata-rata, cache saat tidak terjangkau, pesan 429, tautkan dan putuskan |
+| `photo.test.js` | Kompresi bertahap berhenti pada ukuran ≤ 500 KB pertama, foto kecil tidak diperbesar, gagal dengan pesan jelas bila tetap terlalu besar |
+| `geo.test.js` | Jarak haversine untuk aturan saksi 300 m |
+| `validation.test.js` | Akun, ganti password, laporan, rute, alasan moderasi, input lari, format angka dan cuaca |
 
-## Pemeriksaan Docker lokal
+## Pemeriksaan Docker dan ujung ke ujung (9 Desember 2026)
+
+Core lewat gateway Nginx di port 18080 (Docker lokal), layanan integrasi lokal di port 8100 yang memanggil LumiSeal asli. Stack dihapus setelahnya.
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| Core (Fase 6) | Stack `ruas-phase6-check` di port 18080: checkout QRIS tiruan, webhook bertanda tangan salah `401`, webhook valid mengaktifkan Plus, `/subscriptions/me` dan profil menunjukkan `plus`, `/developer/usage` tanpa key `401`. Stack dihapus setelahnya |
-| Layanan integrasi (Fase 7) | Image `ruas-integration:1.0.0` di port 18100: health OK, container `healthy` sebagai UID 10001, sesi tanpa token `401`, webhook `503 CONTRACT_UNAVAILABLE`. Stack dihapus setelahnya |
+| Registrasi, login, buat laporan | Lulus |
+| Unggah foto 300 KB lewat gateway, lalu `GET` publik | Lulus, `201` lalu `image/jpeg`; kejadian `has_photo: true` |
+| Foto > 500 KB | `413` JSON dari aplikasi |
+| Body > 600 KB | `413` dari Nginx |
+| `/admin/moderation-queue` | ADMIN `200`, USER `403` |
+| `/environment/floods` | `200` |
+| Rate limit `/api/routes/evaluate` | 7 request lolos (12/menit, burst 6), berikutnya `429` JSON dengan `Retry-After: 5` |
+| Rate limit umum `/api/` | 41 request lolos (10/detik, burst 40), berikutnya `429` JSON |
+| Pembuatan API key integrasi | Lulus |
+| Sertifikasi lewat LumiSeal asli | Sesi dibuka, penjelasan dikirim, dinilai `overall` 77, lulus, tingkat akun menjadi tersertifikasi |
+| Fase 6 (5 Desember) | Checkout QRIS tiruan, webhook salah `401`, webhook valid mengaktifkan Plus, `/developer/usage` tanpa key `401` |
+
+## Uji fungsional
+
+Kolom "Perangkat" diisi saat uji di HP dengan APK (Fase 2).
+
+| No | Skenario | Langkah | Hasil yang diharapkan | Lokal | Perangkat |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Registrasi dan login | Daftar akun baru, keluar, masuk lagi | Masuk ke Beranda, sesi tersimpan setelah aplikasi ditutup | Lulus (API) | |
+| 2 | Lapor kondisi jalan | Lapor dari lokasi sekarang | Kejadian baru muncul di peta | Lulus (API) | |
+| 3 | Lapor dengan foto | Pilih foto, kirim laporan | Foto terkompresi ≤ 500 KB, tampil di detail kejadian | Lulus (API) | |
+| 4 | Konfirmasi saksi | Akun lain dalam 300 m mengonfirmasi | Status kejadian naik | Lulus (tes otomatis) | |
+| 5 | Konfirmasi di luar radius | Akun > 300 m mengonfirmasi | Ditolak dengan pesan jarak | Lulus (tes otomatis) | |
+| 6 | Evaluasi rute | Pilih asal dan tujuan | Rute dengan skor risiko dan ETA | Menunggu `ORS_API_KEY` | |
+| 7 | Info banjir | Buka peta di area rawan | Titik banjir PetaBencana tampil | Lulus (API) | |
+| 8 | Sertifikasi (LumiSeal) | Jelaskan materi ke siswa virtual, selesai | Skor tampil; ≥ 75 menjadi tersertifikasi | Lulus (LumiSeal asli) | |
+| 9 | Jadwal lari (TrainTracker) | Tautkan akun TrainTracker | Sesi luar ruangan berikutnya dan saran jam aman | Lulus (tes otomatis) | |
+| 10 | Antrean moderasi | Masuk sebagai ADMIN, buka Antrean | Tab Diperdebatkan dan Akun berisiko, blokir akun | Lulus (API) | |
+| 11 | Langganan Plus | Checkout QRIS tiruan | Paket menjadi Plus | Lulus (Fase 6) | |
+| 12 | Batas request | Kirim request evaluasi rute beruntun | `429` dengan pesan tunggu | Lulus (gateway) | |
 
 ## Belum diuji
 
-- Aplikasi di perangkat fisik atau Expo Go (GPS, peta native, SecureStore, QR, pembukaan tautan LumiSeal).
+- Aplikasi di perangkat fisik dengan APK (GPS, peta native, kamera dan galeri, SecureStore, QR).
 - Rute nyata dari openrouteservice: `ORS_API_KEY` belum diisi, sehingga endpoint rute diuji dengan tiruan dan secara langsung menjawab `503 CONTRACT_UNAVAILABLE`.
-- Sertifikasi end-to-end, karena kontrak LumiSeal belum tersedia.
-- Respons program dan sesi TrainTracker dengan akun nyata, karena bentuknya belum dipastikan.
-- Build image ARM64, migrasi pada data production, dan smoke test HTTPS di STB. Ini menunggu operator ([deployment](../deployment/README.md)).
+- TrainTracker dengan akun nyata (adapter diuji dengan contoh resmi `/partners/outdoor-profile`).
+- Mitra memanggil API RUAS lewat API key di server production.
+- Build image ARM64, migrasi pada data production, tunnel di dalam Compose, dan smoke test HTTPS di STB. Ini menunggu operator ([deployment](../deployment/README.md)).
 - Build APK dan signing EAS.

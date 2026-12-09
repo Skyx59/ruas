@@ -4,14 +4,16 @@ RUAS, LumiSeal, dan TrainTracker adalah aplikasi independen dengan backend, data
 
 | Mitra | Arah | Dipakai untuk | Tempat integrasi | Status |
 | --- | --- | --- | --- | --- |
-| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Kontrak `/api/v1` belum tersedia; adapter menjawab `503 CONTRACT_UNAVAILABLE` |
-| [TrainTracker](traintracker.md) | RUAS memakai TrainTracker | Jadwal dan riwayat lari untuk Lari Aman | Langsung dari mobile dengan token pengguna | Auth sudah pasti; bentuk respons program dan sesi ditandai `PERLU DICEK` |
+| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Terhubung ke API LumiSeal 0.3.0 (`/student/reply`, `/assessment/evaluate`); diuji langsung 9 Desember 2026 |
+| [TrainTracker](traintracker.md) | RUAS memakai TrainTracker | Jadwal luar ruangan dan ringkasan lari untuk Lari Aman | Langsung dari mobile dengan token pengguna | Terhubung ke Open Host Service TrainTracker (`GET /partners/outdoor-profile`) |
+| TrainTracker | TrainTracker memakai RUAS | Kondisi luar ruangan (cuaca dan risiko jalan) di aplikasi mereka | Core RUAS, header `X-API-Key` | Menunggu API key `mitra` setelah deploy v1.0.0 |
 | Kelompok lain | Kelompok lain memakai RUAS | Risk API (`GET /api/road-risks`) | Core RUAS, header `X-API-Key` | Tersedia; key dibuat ADMIN (jenis `mitra` 1.000 per hari, `bisnis` 50.000 per hari) |
 
 Layanan pihak ketiga (bukan kelompok) dipakai core di balik adapter: openrouteservice (rute dan geocoding), Open-Meteo (cuaca), PetaBencana (laporan banjir), dan penyedia QRIS (saat ini tiruan). Rinciannya ada di [DDD](../ddd/README.md).
 
 ## Prinsip
 
+- Kesepakatan tiap mitra (endpoint, format data, batas pemanggilan, kontak) ada di dokumennya masing-masing.
 - Kontrak yang belum pasti tidak dikarang. Bagian itu berada di balik adapter dan menjawab `503 CONTRACT_UNAVAILABLE` sampai kontraknya tersedia.
 - Token RUAS tidak dikirim ke mitra, dan token mitra tidak dikirim ke RUAS.
 - Key rahasia tidak ditanam di aplikasi mobile. Nilai `EXPO_PUBLIC_*` hanya berisi base URL. Key rahasia mitra hanya dipakai layanan server (core atau layanan integrasi) lewat `.env`.

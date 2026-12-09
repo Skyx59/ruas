@@ -1,4 +1,4 @@
-import { createRuasApi, credibilityFrom, incidentDetailFrom, incidentFrom, profileFrom, routeEvaluationFrom } from '../services/ruasAdapter';
+import { createRuasApi, moderationQueueFrom, credibilityFrom, incidentDetailFrom, incidentFrom, profileFrom, routeEvaluationFrom } from '../services/ruasAdapter';
 
 const incident = {
   id: '6f1c2b8e-1111-4a2b-9c3d-000000000001', incident_type: 'flood', severity: 'medium', latitude: -6.91, longitude: 107.61,
@@ -265,3 +265,18 @@ describe('createRuasApi', () => {
     await expect(createRuasApi({ client, session: fakeSession() }).saveRoute({ name: 'Rumah ke Kampus', origin: point, destination: point, mode: 'driving', preference: 'balanced' })).rejects.toThrow('RUAS Plus');
   });
 });
+
+describe('antrean moderasi (ADMIN)', () => {
+  test('kejadian diperdebatkan dan akun berisiko dipetakan', () => {
+    const queue = moderationQueueFrom({
+      disputed: [{ ...incident, status: 'disputed' }],
+      risky_accounts: [{ id: 'u-9', display_name: 'Akun Uji', email: 'uji@example.com', is_active: true, level: 'baru', reports: 3, supported: 0, refuted: 1, refuted_ratio: 0.3333 }],
+      refuted_ratio_threshold: 0.2, min_reports: 3,
+    });
+    expect(queue.disputed[0]).toMatchObject({ status: 'disputed', statusLabel: 'Diperdebatkan' });
+    expect(queue.riskyAccounts[0]).toEqual({ id: 'u-9', displayName: 'Akun Uji', email: 'uji@example.com', isActive: true, level: 'baru', levelLabel: 'Baru', reports: 3, supported: 0, refuted: 1, refutedRatio: 0.3333 });
+    expect(queue).toMatchObject({ refutedRatioThreshold: 0.2, minReports: 3 });
+    expect(() => moderationQueueFrom({ disputed: [] })).toThrow('tidak valid');
+  });
+});
+

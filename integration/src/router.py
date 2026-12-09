@@ -3,12 +3,11 @@ import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .core_client import unauthorized
 from .errors import ErrorResponse, ServiceError
-from .models import CertificationSession, HealthResponse, SessionStatus, WebhookAck
+from .models import CertificationSession, FinishResult, HealthResponse, MessageRequest
 from .service import CertificationService
 
 logger = logging.getLogger("ruas.integration")
@@ -45,11 +44,11 @@ def health(request: Request) -> HealthResponse:
 
 @router.post(
     "/certifications/sessions", status_code=201, tags=["Certification"],
-    responses={200: {"model": CertificationSession, "description": "An unfinished session is returned again"}, **ERRORS},
+    responses={200: {"model": CertificationSession, "description": "A recent active session is returned again"}, **ERRORS},
 )
 def start_session(response: Response, service: Service, token: Token) -> CertificationSession:
-    """Validate the RUAS token with the core, then create a LumiSeal session on the current
-    guide PDF and return its link."""
+    """Start teaching the RUAS reporting guide to LumiSeal's AI student. The RUAS token is checked
+    with the core; the session opens with the student's first question."""
     session, created = service.start(token)
     if not created:
         response.status_code = 200
@@ -57,15 +56,20 @@ def start_session(response: Response, service: Service, token: Token) -> Certifi
 
 
 @router.get("/certifications/sessions/{session_id}", tags=["Certification"], responses=ERRORS)
-def session_status(session_id: SessionId, service: Service, token: Token) -> SessionStatus:
-    """Session status from LumiSeal (own sessions only). A completed result is forwarded to the
-    core, as a fallback when the webhook is not available."""
-    return service.status(token, session_id)
+def get_session(session_id: SessionId, service: Service, token: Token) -> CertificationSession:
+    """One of your own sessions, with its transcript."""
+    return service.get(token, session_id)
 
 
-@router.post("/webhooks/lumiseal", tags=["Certification"], responses={**ERRORS, 422: {"model": ErrorResponse}})
-async def lumiseal_webhook(request: Request, service: Service) -> WebhookAck:
-    """Session result from LumiSeal. The signature is verified, then the result is forwarded to
-    POST /api/credibility/certifications on the core with the integration API key."""
-    body = await request.body()
-    return await run_in_threadpool(service.webhook, body, request.headers)
+@router.post("/certifications/sessions/{session_id}/messages", tags=["Certification"],
+             responses={**ERRORS, 422: {"model": ErrorResponse}})
+def send_explanation(session_id: SessionId, payload: MessageRequest, service: Service, token: Token) -> CertificationSession:
+    """Send one explanation. The student's follow-up question is added to the transcript."""
+    return service.explain(token, session_id, payload.text)
+
+
+@router.post("/certifications/sessions/{session_id}/finish", tags=["Certification"], responses=ERRORS)
+def finish_session(session_id: SessionId, service: Service, token: Token) -> FinishResult:
+    """Have LumiSeal assess the transcript, then record the score in the RUAS core, which decides
+    the result (pass at 75 or more). LumiSeal's feedback is returned with it."""
+    return service.finish(token, session_id)

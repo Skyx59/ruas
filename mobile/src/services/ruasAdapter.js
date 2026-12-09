@@ -1,5 +1,6 @@
 import { isCoordinate } from '../utils/validation';
 import { ApiError } from './createApiClient';
+import { apiBaseUrls } from './config';
 
 // Pemetaan istilah API RUAS v1.0.0 ke Bahasa Indonesia. Mobile hanya menampilkan;
 // ETA, risiko, status kejadian, dan tingkat pelapor selalu berasal dari server.
@@ -100,6 +101,21 @@ export function credibilityFrom(value) {
       remaining: value.report_quota?.remaining ?? null,
       resetsAt: value.report_quota?.resets_at ?? null,
     },
+  };
+}
+
+/** GET /admin/moderation-queue: kejadian diperdebatkan dan akun berisiko (khusus ADMIN). */
+export function moderationQueueFrom(value) {
+  if (!Array.isArray(value?.disputed) || !Array.isArray(value?.risky_accounts)) throw invalid('antrean moderasi');
+  return {
+    disputed: value.disputed.map(incidentFrom),
+    riskyAccounts: value.risky_accounts.map(account => ({
+      id: account.id, displayName: account.display_name || null, email: account.email || null, isActive: account.is_active === true,
+      level: account.level, levelLabel: tierLabels[account.level] || account.level, reports: account.reports,
+      supported: account.supported, refuted: account.refuted, refutedRatio: account.refuted_ratio,
+    })),
+    refutedRatioThreshold: value.refuted_ratio_threshold,
+    minReports: value.min_reports,
   };
 }
 
@@ -438,6 +454,19 @@ export function createRuasApi({ client, session }) {
       });
       return reportFrom(created);
     },
+    /** Foto laporan (P2): satu JPG terkompres (≤ 500 KB), hanya oleh pelapornya. */
+    async uploadReportPhoto(reportId, photo) {
+      const body = new FormData();
+      body.append('photo', { uri: photo.uri, name: 'laporan.jpg', type: 'image/jpeg' });
+      return explain(authed(`/road-reports/${encodeURIComponent(reportId)}/photo`, { method: 'POST', multipart: body, timeoutMs: 30000 }), {
+        403: 'Hanya pelapor yang bisa menambahkan foto ke laporan ini.',
+        409: 'Kejadian ini sudah tidak aktif, jadi foto tidak bisa ditambahkan.',
+        413: 'Foto lebih dari 500 KB. Pilih foto lain.',
+        415: 'Foto harus berformat JPG.',
+        507: 'Penyimpanan foto RUAS sedang penuh. Laporan tetap tercatat tanpa foto.',
+      });
+    },
+    reportPhotoUrl: reportId => `${apiBaseUrls.ruas}/road-reports/${encodeURIComponent(reportId)}/photo`,
     async myReports({ limit = 50 } = {}) {
       const page = await authed('/road-reports/mine', { query: { limit } });
       if (!Array.isArray(page?.items)) throw invalid('riwayat laporan');
@@ -503,6 +532,7 @@ export function createRuasApi({ client, session }) {
 
     // --- Moderasi (ADMIN) -----------------------------------------------------------------
     disputedIncidents: async () => api.listIncidents({ statuses: ['disputed'] }),
+    moderationQueue: async () => moderationQueueFrom(await authed('/admin/moderation-queue')),
     async resolveIncident(id, decision, reason) {
       return incidentFrom(await explain(authed(`/incidents/${encodeURIComponent(id)}/resolution`, { method: 'PATCH', json: { decision, reason: reason.trim() } }), {
         403: 'Hanya admin yang tidak ikut melapor atau mengonfirmasi kejadian ini yang dapat memutuskannya.',

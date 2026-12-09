@@ -1,4 +1,6 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Image, Modal, Pressable, View } from 'react-native';
+import { ruas } from '../services';
 import { theme } from '../theme';
 import { formatNumber, formatTime, initials, relativeTime } from '../utils/format';
 import { tierTones } from '../services/ruasAdapter';
@@ -9,6 +11,25 @@ import { AppText, Avatar, Badge, Card, Icon, layout } from './ui';
  * laporan milik sendiri yang ditandai "Anda" (`isMine`); untuk ADMIN server menyertakan `reporter`
  * (nama akun, tingkat, rasio terbantah).
  */
+/** Foto laporan (P2): thumbnail yang bisa diketuk untuk dilihat penuh. Diambil langsung dari RUAS. */
+function PhotoThumb({ reportId }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const source = { uri: ruas.reportPhotoUrl(reportId) };
+  if (failed) return <Icon name="image" size={18} color={theme.colors.muted} />;
+  return <>
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel="Lihat foto laporan" onPress={() => setOpen(true)}>
+      <Image source={source} onError={() => setFailed(true)} style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: theme.colors.background }} />
+    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Tutup foto" onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(10,18,40,0.92)', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <Image source={source} resizeMode="contain" style={{ width: '100%', height: '80%' }} />
+        <AppText variant="tiny" color="#DDE4FF">Ketuk untuk menutup</AppText>
+      </Pressable>
+    </Modal>
+  </>;
+}
+
 export function IncidentReports({ reports, refutedWarning, renderActions }) {
   if (!reports?.length) return <AppText variant="caption" color={theme.colors.muted}>Belum ada laporan yang bisa ditampilkan.</AppText>;
   return <Card style={{ gap: 0, paddingVertical: 4 }}>{reports.map((report, index) => {
@@ -31,7 +52,7 @@ export function IncidentReports({ reports, refutedWarning, renderActions }) {
         </View>}
         {renderActions?.(report, name)}
       </View>
-      {report.hasPhoto && <Icon name="image" size={18} color={theme.colors.muted} />}
+      {report.hasPhoto && <PhotoThumb reportId={report.id} />}
     </View>;
   })}</Card>;
 }

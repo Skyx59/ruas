@@ -62,7 +62,7 @@ export default function ProfileScreen({ navigation }) {
   const action = useAction();
   // ADMIN hanya memoderasi: tanpa kredibilitas pelapor, statistik laporan, riwayat, dan Plus.
   const credibility = useResource(() => ruas.credibility(), [signedIn, isAdmin, profile?.tier], { enabled: signedIn && !isAdmin });
-  const queue = useResource(() => ruas.disputedIncidents(), [signedIn, isAdmin], { enabled: signedIn && isAdmin });
+  const queue = useResource(() => ruas.moderationQueue(), [signedIn, isAdmin], { enabled: signedIn && isAdmin });
   const toggle = next => setPanel(previous => (previous === next ? null : next));
 
   const about = <Card style={{ gap: 6 }}>
@@ -117,7 +117,7 @@ export default function ProfileScreen({ navigation }) {
     <SectionHeading>{isAdmin ? 'Moderasi' : 'Aktivitas'}</SectionHeading>
     <Card style={{ paddingVertical: 4, gap: 0 }}>
       {isAdmin && <MenuRow icon="users" tone="danger" title="Moderator" description="Antrean dan API key" onPress={() => navigation.navigate('AntreanModerasi')}
-        trailing={queue.data?.length ? <Badge tone="danger">{queue.data.length} antrean</Badge> : null} />}
+        trailing={queue.data && (queue.data.disputed.length + queue.data.riskyAccounts.filter(account => account.isActive).length) ? <Badge tone="danger">{queue.data.disputed.length + queue.data.riskyAccounts.filter(account => account.isActive).length} antrean</Badge> : null} />}
       {!isAdmin && <>
       <MenuRow icon="file-text" title="Riwayat laporan" description={profile ? `${profile.statistics.reports} laporan` : 'Laporan yang pernah Anda kirim'} onPress={() => toggle('history')} />
       <MenuRow icon="award" title="Kredibilitas dan sertifikasi" description={profile ? certificationText(profile) : 'Tingkat pelapor dan sertifikasi'} onPress={() => navigation.navigate('SertifikasiPelapor')} />

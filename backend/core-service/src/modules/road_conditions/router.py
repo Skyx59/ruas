@@ -1,15 +1,18 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import UUID4
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from pydantic import UUID4, BaseModel
 
 from src.middleware.errors import ErrorResponse
 from src.modules.identity.dependencies import USER_ONLY, CurrentUser, require_roles
 from src.modules.identity.models import Role
 
+from .constants import PHOTO_MAX_BYTES
 from .models import WITNESS_RULES, IncidentType, ReportCreate, ReportModeration, ReportPage, RoadReport, WitnessRules
 from .queries import Area, Limit, Offset, area, raise_for, require_witness
+from .photos import PhotoOutcome
 from .service import RoadConditionService
 
 router = APIRouter(prefix="/road-reports", tags=["Road reports"])
@@ -98,8 +101,57 @@ def get_report(report_id: UUID4, service: Service) -> RoadReport:
     dependencies=[Depends(require_roles(Role.ADMIN))],
     responses={status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 422)},
 )
-def moderate_report(report_id: UUID4, payload: ReportModeration, service: Service, admin: CurrentUser) -> Response:
+def moderate_report(report_id: UUID4, payload: ReportModeration, request: Request, service: Service, admin: CurrentUser) -> Response:
     """Mark a report as spam. It disappears from public reads and stops counting toward its
-    incident. The reason is recorded in the moderation log."""
+    incident, and its photo is deleted. The reason is recorded in the moderation log."""
     raise_for(service.moderate_report(report_id, moderator_id=admin.id, reason=payload.reason))
+    request.app.state.photos.delete(report_id)
     return Response(status_code=204)
+
+
+class PhotoInfo(BaseModel):
+    report_id: UUID4
+    bytes: int
+
+
+PHOTO_ERRORS = {
+    PhotoOutcome.NOT_FOUND: (404, "Road report not found."),
+    PhotoOutcome.FORBIDDEN: (403, "Only the reporter can add a photo to this report."),
+    PhotoOutcome.INACTIVE: (409, "Photos can only be added while the report's incident is active."),
+    PhotoOutcome.UNSUPPORTED: (415, "The photo must be a JPEG image."),
+    PhotoOutcome.TOO_LARGE: (413, f"The photo must be at most {PHOTO_MAX_BYTES // 1024} KB."),
+    PhotoOutcome.STORAGE_FULL: (507, "Photo storage is full; try again later."),
+}
+
+
+@router.post(
+    "/{report_id}/photo",
+    status_code=201,
+    dependencies=[USER_ONLY],
+    responses={status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 413, 415, 422, 507)},
+)
+async def upload_photo(report_id: UUID4, request: Request, user: CurrentUser,
+                       photo: Annotated[UploadFile, File(description="One JPEG, at most 500 KB")]) -> PhotoInfo:
+    """Add or replace the photo of your own report (P2). One JPEG of at most 500 KB, compressed by
+    the app. Photos never change an incident's status and are deleted when the incident ends or the
+    report is removed as spam."""
+    data = await photo.read(PHOTO_MAX_BYTES + 1)
+    outcome = await run_in_threadpool(request.app.state.photos.upload, report_id, user.id, data, photo.content_type)
+    if outcome is not PhotoOutcome.OK:
+        status, message = PHOTO_ERRORS[outcome]
+        raise HTTPException(status, message)
+    return PhotoInfo(report_id=report_id, bytes=len(data))
+
+
+@router.get(
+    "/{report_id}/photo",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}, "description": "The report photo"}, 404: {"model": ErrorResponse}},
+)
+def get_photo(report_id: UUID4, request: Request) -> Response:
+    """The photo of a report whose incident is still active. Public, like the report itself."""
+    data = request.app.state.photos.read(report_id)
+    if data is None:
+        raise HTTPException(404, "This report has no photo.")
+    return Response(content=data, media_type="image/jpeg")
+

@@ -1,45 +1,59 @@
-import { programsFrom, runningStats, tokensFrom, TRAINTRACKER_ACCESS_TTL_SECONDS } from '../services/trainTrackerAdapter';
+import { localDate, nextOccurrence, outdoorProfileFrom, tokensFrom, TRAINTRACKER_ACCESS_TTL_SECONDS } from '../services/trainTrackerAdapter';
 import { createTrainTrackerClient } from '../services/trainTrackerClient';
 import { ApiError } from '../services/createApiClient';
 
-describe('pemetaan TrainTracker (field PERLU DICEK)', () => {
-  test('token dikenali dari beberapa bentuk respons; masa berlaku bawaan 15 menit', () => {
-    expect(tokensFrom({ accessToken: 'a', refreshToken: 'r' })).toEqual({ accessToken: 'a', refreshToken: 'r', expiresIn: TRAINTRACKER_ACCESS_TTL_SECONDS });
-    expect(tokensFrom({ data: { tokens: { access_token: 'a', refresh_token: 'r', expires_in: 600 } } })).toEqual({ accessToken: 'a', refreshToken: 'r', expiresIn: 600 });
+// Contoh respons resmi GET /partners/outdoor-profile dari OpenAPI TrainTracker 1.2.0.
+const OUTDOOR_PROFILE = {
+  generatedAt: '2026-12-09T09:18:14.459Z', date: '2026-12-09',
+  program: { id: '57eddb76-14f1-47d7-81b2-683ec7aeb4ee', title: 'Lari · Lari 5 km pertama', sport: 'running' },
+  schedule: [
+    { day: 'Selasa', sport: 'running', title: 'Daya tahan aerobik', startTime: '06:30', durationMin: 45 },
+    { day: 'Kamis', sport: 'running', title: 'Tempo / ambang', startTime: '06:30', durationMin: 45 },
+  ],
+  nextOutdoorSession: { date: '2026-12-10', day: 'Kamis', sport: 'running', title: 'Tempo / ambang', startTime: '06:30', durationMin: 45 },
+  running: { periodDays: 30, sessions: 1, totalDistanceKm: 3, avgDistanceMeters: 3000, avgPaceMinPerKm: 6.67, lastSessionDate: '2026-12-09' },
+};
+// Rabu 9 Desember 2026, 17.00 waktu lokal.
+const NOW = new Date(2026, 11, 9, 17, 0);
+
+describe('pemetaan TrainTracker (OpenAPI 1.2.0)', () => {
+  test('token dari login; masa berlaku dari expiresIn', () => {
+    expect(tokensFrom({ user: { id: 'u1' }, accessToken: 'a', refreshToken: 'r', expiresIn: 900, tokenType: 'Bearer' }))
+      .toEqual({ accessToken: 'a', refreshToken: 'r', expiresIn: 900 });
+    expect(tokensFrom({ accessToken: 'a', refreshToken: 'r' }).expiresIn).toBe(TRAINTRACKER_ACCESS_TTL_SECONDS);
     expect(() => tokensFrom({ token: 'a' })).toThrow('tidak dikenali');
   });
 
-  test('program Lari luar ruangan dinilai; gym dan home diberi keterangan dalam ruangan', () => {
-    const programs = programsFrom({ data: [
-      { id: 2, name: 'Lari sore', type: 'Lari', locationType: 'outdoor', scheduledAt: '2026-12-06T09:30:00Z', distanceKm: 7, location: { name: 'Saraga ITB', lat: -6.887, lng: 107.611 } },
-      { id: 1, name: 'Lari pagi', type: 'running', scheduledAt: '2026-12-03T23:00:00Z', distance_meters: 5200 },
-      { id: 3, name: 'Gym A', category: 'gym' },
-      { id: 4, name: 'Treadmill', type: 'lari', location: 'Indoor' },
-      { id: 5, name: 'Yoga', type: 'home' },
-    ] });
-    expect(programs.map(program => program.id)).toEqual(['1', '2', '3', '4', '5']);
-    expect(programs[1]).toMatchObject({ assessable: true, targetDistanceMeters: 7000, locationLabel: 'Saraga ITB', coordinate: { latitude: -6.887, longitude: 107.611 } });
-    expect(programs[0]).toMatchObject({ assessable: true, targetDistanceMeters: 5200 });
-    for (const program of programs.slice(2)) {
-      expect(program.assessable).toBe(false);
-      expect(program.indoorNote).toContain('dalam ruangan');
-    }
+  test('jadwal luar ruangan diurutkan dari yang terdekat, dengan jam lokal', () => {
+    const value = outdoorProfileFrom(OUTDOOR_PROFILE, NOW);
+    expect(value.programTitle).toBe('Lari · Lari 5 km pertama');
+    expect(value.programs.map(program => program.name)).toEqual(['Tempo / ambang', 'Daya tahan aerobik']);
+    const [thursday, tuesday] = value.programs;
+    expect(new Date(thursday.scheduledAt)).toEqual(new Date(2026, 11, 10, 6, 30));
+    expect(new Date(tuesday.scheduledAt)).toEqual(new Date(2026, 11, 15, 6, 30));
+    expect(thursday).toMatchObject({ sport: 'running', sportLabel: 'Lari', durationMinutes: 45, assessable: true, indoorNote: null, coordinate: null });
   });
 
-  test('jarak rata-rata dan pace dari sesi lari terakhir; satuan ambigu tidak ditebak', () => {
-    const stats = runningStats([
-      { id: 'a', type: 'run', completedAt: '2026-12-01T23:00:00Z', distanceKm: 5, durationSeconds: 1800 },
-      { id: 'b', type: 'Lari', completedAt: '2026-12-02T23:00:00Z', distance_meters: 7000, duration_minutes: 45 },
-      { id: 'c', type: 'gym', completedAt: '2026-12-03T23:00:00Z', distanceKm: 3, durationSeconds: 900 },
-      { id: 'd', type: 'run', completedAt: '2026-12-04T23:00:00Z', distance: 5, duration: 30 },
-    ]);
-    expect(stats).toEqual({ runs: 2, averageDistanceMeters: 6000, paceMinutesPerKm: 6.25 });
-    expect(runningStats({ sessions: [] })).toBeNull();
+  test('jarak rata-rata dan pace diambil dari ringkasan lari 30 hari TrainTracker', () => {
+    expect(outdoorProfileFrom(OUTDOOR_PROFILE, NOW).stats).toEqual({ runs: 1, periodDays: 30, averageDistanceMeters: 3000, paceMinutesPerKm: 6.67, lastSessionDate: '2026-12-09' });
+    expect(outdoorProfileFrom({ ...OUTDOOR_PROFILE, running: { periodDays: 30, sessions: 0, avgDistanceMeters: null, avgPaceMinPerKm: null } }, NOW).stats).toBeNull();
   });
 
-  test('hanya sesi terbaru yang dipakai', () => {
-    const sessions = Array.from({ length: 7 }, (_, index) => ({ type: 'run', completedAt: `2026-12-0${index + 1}T00:00:00Z`, distanceKm: index + 1, durationMinutes: (index + 1) * 6 }));
-    expect(runningStats(sessions, 5)).toMatchObject({ runs: 5, averageDistanceMeters: 5000, paceMinutesPerKm: 6 });
+  test('olahraga luar ruangan selain lari tidak dinilai', () => {
+    const value = outdoorProfileFrom({ ...OUTDOOR_PROFILE, schedule: [{ day: 'Sabtu', sport: 'futsal', title: 'Futsal', startTime: '16:00', durationMin: 60 }], nextOutdoorSession: null }, NOW);
+    expect(value.programs[0]).toMatchObject({ sportLabel: 'Futsal', assessable: false });
+    expect(value.programs[0].indoorNote).toContain('Bukan sesi lari');
+  });
+
+  test('respons tanpa jadwal ditolak', () => {
+    expect(() => outdoorProfileFrom({ program: null }, NOW)).toThrow('tidak dikenali');
+  });
+
+  test('kemunculan berikutnya dan tanggal lokal', () => {
+    expect(localDate(NOW)).toBe('2026-12-09');
+    expect(nextOccurrence('Rabu', '18:00', NOW)).toEqual(new Date(2026, 11, 9, 18, 0));
+    expect(nextOccurrence('Rabu', '06:00', NOW)).toEqual(new Date(2026, 11, 16, 6, 0));
+    expect(nextOccurrence('Hari Libur', '06:00', NOW)).toBeNull();
   });
 });
 
@@ -51,21 +65,21 @@ describe('createTrainTrackerClient', () => {
       authorized: jest.fn(call => call('tt-access')),
     };
     const client = { configured: true, request: jest.fn(request) };
-    return { cache, session, client, api: createTrainTrackerClient({ client, session, cache, now: () => new Date('2026-12-05T00:05:00Z') }) };
+    return { cache, session, client, api: createTrainTrackerClient({ client, session, cache, now: () => NOW }) };
   }
 
-  test('jadwal disimpan ke cache dan token pengguna dikirim ke TrainTracker', async () => {
-    const { api, client, cache } = setup({ request: async path => (path === '/programs' ? [{ id: 1, name: 'Lari', type: 'run' }] : [{ type: 'run', distanceKm: 5, durationMinutes: 30 }]) });
+  test('jadwal diambil dari Open Host Service TrainTracker dengan token pengguna, lalu disimpan ke cache', async () => {
+    const { api, client, cache } = setup({ request: async () => OUTDOOR_PROFILE });
     const schedule = await api.schedule();
-    expect(schedule).toMatchObject({ fromCache: false, fetchedAt: '2026-12-05T00:05:00.000Z', stats: { averageDistanceMeters: 5000, paceMinutesPerKm: 6 } });
-    expect(client.request).toHaveBeenCalledWith('/programs', { headers: { Authorization: 'Bearer tt-access' } });
+    expect(client.request).toHaveBeenCalledWith('/partners/outdoor-profile', { query: { date: '2026-12-09' }, headers: { Authorization: 'Bearer tt-access' } });
+    expect(schedule).toMatchObject({ fromCache: false, programTitle: 'Lari · Lari 5 km pertama', stats: { averageDistanceMeters: 3000 } });
     expect(cache.write).toHaveBeenCalled();
   });
 
   test('bila TrainTracker tidak terjangkau, jadwal dari cache terakhir ditampilkan dengan waktunya', async () => {
-    const cached = { programs: [{ id: '1', name: 'Lari pagi' }], stats: null, fetchedAt: '2026-12-02T00:05:00.000Z' };
+    const cached = { programs: [{ id: 'x', name: 'Lari pagi' }], stats: null, fetchedAt: '2026-12-08T00:05:00.000Z' };
     const { api } = setup({ cached, request: async () => { throw new ApiError('offline', { code: 'NETWORK_UNAVAILABLE' }); } });
-    await expect(api.schedule()).resolves.toMatchObject({ fromCache: true, fetchedAt: '2026-12-02T00:05:00.000Z', programs: [{ name: 'Lari pagi' }] });
+    await expect(api.schedule()).resolves.toMatchObject({ fromCache: true, fetchedAt: '2026-12-08T00:05:00.000Z' });
   });
 
   test('tanpa cache, kegagalan diteruskan ke layar', async () => {
@@ -78,11 +92,11 @@ describe('createTrainTrackerClient', () => {
     await expect(api.link({ email: 'a@b.id', password: 'x' })).rejects.toThrow('10 kali per 15 menit');
   });
 
-  test('tautkan menyimpan token lewat sesi; putuskan memanggil logout dan menghapus token serta cache', async () => {
-    const { api, session, client, cache } = setup({ request: async path => (path === '/auth/login' ? { accessToken: 'a', refreshToken: 'r' } : null) });
+  test('tautkan menyimpan token; putuskan memanggil logout dan menghapus token serta cache', async () => {
+    const { api, session, client, cache } = setup({ request: async path => (path === '/auth/login' ? { accessToken: 'a', refreshToken: 'r', expiresIn: 900 } : null) });
     await api.link({ email: ' a@b.id ', password: 'rahasia' });
     expect(client.request).toHaveBeenCalledWith('/auth/login', { method: 'POST', json: { email: 'a@b.id', password: 'rahasia' } });
-    expect(session.setTokens).toHaveBeenCalledWith({ accessToken: 'a', refreshToken: 'r', expiresIn: TRAINTRACKER_ACCESS_TTL_SECONDS });
+    expect(session.setTokens).toHaveBeenCalledWith({ accessToken: 'a', refreshToken: 'r', expiresIn: 900 });
     await api.unlink();
     expect(client.request).toHaveBeenCalledWith('/auth/logout', { method: 'POST', json: { refreshToken: 'rt-1' } });
     expect(session.clear).toHaveBeenCalled();

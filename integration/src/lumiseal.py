@@ -1,91 +1,97 @@
 """LumiSeal adapter. The only place that knows LumiSeal's API.
 
-Kontrak LumiSeal belum pasti: tidak ada dokumentasi publik, dan belum ada kesepakatan tentang
-path, autentikasi, body, status sesi, maupun tanda tangan webhook. Setiap bagian yang
-bergantung pada kontrak ditandai TODO(LumiSeal) dan menjawab 503 CONTRACT_UNAVAILABLE. Bagian
-ini tidak diisi tebakan. Layanan lain (validasi pengguna, penyimpanan sesi, penerusan hasil ke
-core) sudah berjalan dan cukup memanggil metode di bawah.
+Kontrak dari OpenAPI LumiSeal 0.3.0 (https://navyseal.stei.site/api/docs, dicek 9 Desember 2026):
+
+- POST /student/reply: body {session: {id, topic, objectives, difficulty}, messages: [...]}
+  -> {text, replyType}. Dengan `messages` kosong, Lumi membuka sesi dengan pertanyaan.
+- POST /assessment/evaluate: body sama -> {overall, conceptualAccuracy, completeness, clarity,
+  useOfExamples (0-100), misconceptions[], conceptsToImprove[], recommendations[]}.
+- Pesan: {id, sender: "user" | "student", text, createdAt (wajib), replyType?}.
+- Kedua endpoint tanpa autentikasi dan tanpa penyimpanan di sisi LumiSeal: transkrip disimpan
+  layanan ini, lalu dikirim utuh di setiap panggilan.
+
+Miskonsepsi LumiSeal berupa teks bebas, bukan kode konsep, sehingga tidak dipakai untuk aturan
+lulus. Keputusan lulus ada di core RUAS berdasarkan skor `overall`.
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any
 
-from .errors import ContractUnavailable
-from .http import Send
+from .errors import ContractUnavailable, ServiceError
+from .http import Send, UpstreamError
 
-SessionStatus = Literal["pending", "completed", "cancelled"]
-
-
-@dataclass(frozen=True)
-class LumiSealSession:
-    id: str
-    url: str
-    """Link the participant opens to take the session."""
+REPLY_TYPES = ("clarify", "probe-deeper", "ask-example", "check-understanding", "wrap-up")
 
 
 @dataclass(frozen=True)
-class SessionResult:
-    session_id: str
-    status: SessionStatus
-    score: float | None = None
-    """0-100, required when completed."""
+class StudentReply:
+    text: str
+    reply_type: str | None
+
+
+@dataclass(frozen=True)
+class Assessment:
+    overall: float
+    conceptual_accuracy: float | None = None
+    completeness: float | None = None
+    clarity: float | None = None
+    use_of_examples: float | None = None
     misconceptions: tuple[str, ...] = field(default_factory=tuple)
-    """Concept codes the participant misunderstood. RUAS key concepts: incident_type, severity."""
+    concepts_to_improve: tuple[str, ...] = field(default_factory=tuple)
+    recommendations: tuple[str, ...] = field(default_factory=tuple)
+
+
+def _score(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 100 else None
+
+
+def _texts(value: Any) -> tuple[str, ...]:
+    return tuple(item for item in value if isinstance(item, str) and item.strip()) if isinstance(value, list) else ()
 
 
 class LumiSealAdapter:
-    def __init__(self, base_url: str | None, api_key: str | None, send: Send) -> None:
-        self.base_url = base_url
-        self.api_key = api_key
+    def __init__(self, base_url: str | None, send: Send) -> None:
+        self.base_url = base_url.rstrip("/") if base_url else None
         self.send = send
 
     @property
     def configured(self) -> bool:
-        return bool(self.base_url and self.api_key)
+        return bool(self.base_url)
 
     def ensure_configured(self) -> None:
         if not self.configured:
-            raise ContractUnavailable(
-                "LumiSeal is not configured yet (LUMISEAL_BASE_URL and LUMISEAL_API_KEY are empty)."
-            )
+            raise ContractUnavailable("LumiSeal is not configured yet (LUMISEAL_BASE_URL is empty).")
 
-    @staticmethod
-    def _contract_pending(what: str) -> ContractUnavailable:
-        return ContractUnavailable(
-            f"The LumiSeal contract to {what} is not confirmed yet; see integration/README.md."
+    def _post(self, path: str, session: dict, messages: list[dict]) -> dict:
+        self.ensure_configured()
+        try:
+            body = self.send("POST", f"{self.base_url}{path}", body={"session": session, "messages": messages})
+        except UpstreamError as exc:
+            if exc.status is None or exc.status >= 500:
+                raise ServiceError(503, "LumiSeal cannot be reached right now.") from None
+            raise ServiceError(502, f"LumiSeal rejected the request (HTTP {exc.status}).") from None
+        if not isinstance(body, dict):
+            raise ServiceError(502, "LumiSeal returned an unexpected response.")
+        return body
+
+    def reply(self, session: dict, messages: list[dict]) -> StudentReply:
+        """Lumi's next question for the transcript so far (an opening question when empty)."""
+        body = self._post("/student/reply", session, messages)
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise ServiceError(502, "LumiSeal returned a reply without text.")
+        reply_type = body.get("replyType")
+        return StudentReply(text.strip(), reply_type if reply_type in REPLY_TYPES else None)
+
+    def evaluate(self, session: dict, messages: list[dict]) -> Assessment:
+        """LumiSeal's assessment of the participant's explanations."""
+        body = self._post("/assessment/evaluate", session, messages)
+        overall = _score(body.get("overall"))
+        if overall is None:
+            raise ServiceError(502, "LumiSeal returned an assessment without a valid overall score.")
+        return Assessment(
+            overall=overall, conceptual_accuracy=_score(body.get("conceptualAccuracy")),
+            completeness=_score(body.get("completeness")), clarity=_score(body.get("clarity")),
+            use_of_examples=_score(body.get("useOfExamples")), misconceptions=_texts(body.get("misconceptions")),
+            concepts_to_improve=_texts(body.get("conceptsToImprove")), recommendations=_texts(body.get("recommendations")),
         )
-
-    def create_session(self, *, reference: str, guide_version: str, guide_pdf_url: str,
-                       callback_url: str | None) -> LumiSealSession:
-        """Start a session for one participant on the given guide PDF."""
-        self.ensure_configured()
-        # TODO(LumiSeal): method dan path pembuatan sesi; cara mengirim LUMISEAL_API_KEY (header
-        # apa, dengan atau tanpa awalan); nama field untuk referensi peserta (`reference` = ID
-        # pengguna RUAS, tanpa email atau nama), URL PDF panduan, versi panduan, dan URL webhook;
-        # serta field respons untuk ID sesi dan tautan sesi. Panggil lewat self.send(...).
-        raise self._contract_pending("create a session")
-
-    def get_session(self, session_id: str) -> SessionResult:
-        """Current status of a session (fallback when the webhook does not arrive)."""
-        self.ensure_configured()
-        # TODO(LumiSeal): method dan path status sesi; daftar status LumiSeal dan pemetaannya ke
-        # pending/completed/cancelled; field skor (skala 0-100?) dan daftar miskonsepsi beserta
-        # kode konsepnya (perlu dipetakan ke incident_type dan severity).
-        raise self._contract_pending("read a session")
-
-    def verify_webhook(self, body: bytes, headers: Mapping[str, str]) -> bool:
-        """True when the webhook was signed by LumiSeal."""
-        self.ensure_configured()
-        # TODO(LumiSeal): nama header tanda tangan, algoritma (mis. HMAC-SHA256), apa yang
-        # ditandatangani (body mentah, dengan atau tanpa timestamp), dan secret yang dipakai.
-        # Bila secret terpisah dari API key, tambahkan LUMISEAL_WEBHOOK_SECRET ke settings dan
-        # .env.example. Bandingkan dengan hmac.compare_digest.
-        raise self._contract_pending("verify webhook signatures")
-
-    def parse_webhook(self, body: bytes) -> SessionResult:
-        """The session result carried by a verified webhook."""
-        self.ensure_configured()
-        # TODO(LumiSeal): bentuk body webhook (jenis event, ID sesi, status, skor, miskonsepsi)
-        # dan pemetaannya ke SessionResult, sama dengan get_session.
-        raise self._contract_pending("read webhook results")

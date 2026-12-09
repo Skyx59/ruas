@@ -70,7 +70,7 @@ def get_incident(incident_id: UUID4, request: Request, service: Service, user: O
                                         refuted_ratio=record.disputed_ratio)
     reports = [IncidentReport(
         id=row["id"], created_at=row["created_at"], severity=row["severity"], description=row["description"],
-        has_photo=False, reporter=reporters.get(row["owner_id"]),
+        has_photo=row["photo_bytes"] is not None and incident.status in ACTIVE_STATUSES, reporter=reporters.get(row["owner_id"]),
         is_mine=user is not None and row["owner_id"] == str(user.id),
     ) for row in rows]
     return IncidentDetail(**incident.model_dump(), reports=reports)
@@ -103,9 +103,12 @@ def confirm_incident(incident_id: UUID4, payload: ConfirmationCreate, service: S
     dependencies=[Depends(require_roles(Role.ADMIN))],
     responses={status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 422)},
 )
-def resolve_incident(incident_id: UUID4, payload: IncidentResolution, service: Service, admin: CurrentUser) -> Incident:
+def resolve_incident(incident_id: UUID4, payload: IncidentResolution, request: Request, service: Service, admin: CurrentUser) -> Incident:
     """Decide a disputed incident as still happening ("confirmed") or over ("resolved").
-    Only disputed incidents qualify; moderators cannot mark incidents verified."""
+    Only disputed incidents qualify; moderators cannot mark incidents verified. Photos of an
+    incident decided over are deleted."""
     result = service.resolve(incident_id, admin_id=admin.id, decision=payload.decision, reason=payload.reason)
     raise_for(result)
+    if result.value.status not in ACTIVE_STATUSES:
+        request.app.state.photos.prune()
     return result.value

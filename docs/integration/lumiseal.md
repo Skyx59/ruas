@@ -1,38 +1,47 @@
 # Integrasi LumiSeal (sertifikasi pelapor)
 
-LumiSeal adalah aplikasi *learning by teaching* milik kelompok lain: pengguna menjelaskan materi dari PDF kepada siswa AI, lalu penjelasannya dinilai. RUAS memakainya untuk **Sertifikasi Pelapor**. Pelapor menjelaskan Panduan Pelaporan RUAS, dan core RUAS menentukan lulus atau tidak dari skornya.
+LumiSeal adalah aplikasi *learning by teaching* milik kelompok lain: pengguna menjelaskan materi kepada murid AI (Lumi), lalu penjelasannya dinilai. RUAS memakainya untuk **Sertifikasi Pelapor**. Pelapor menjelaskan Panduan Pelaporan RUAS kepada Lumi, dan core RUAS menentukan lulus atau tidak dari skor LumiSeal.
 
 ## Alur di RUAS
 
-1. Mobile memanggil layanan integrasi RUAS (`POST /api/certifications/sessions`) dengan token RUAS.
-2. Layanan integrasi memvalidasi token ke core, mengambil versi dan URL PDF panduan, memeriksa status sertifikasi, lalu membuat sesi LumiSeal dan mengembalikan tautannya.
-3. Setelah sesi selesai, hasilnya (ID sesi, skor, miskonsepsi) masuk lewat webhook LumiSeal, atau lewat pengecekan status sebagai cadangan.
-4. Layanan integrasi meneruskan hasil ke core (`POST /api/credibility/certifications`, X-API-Key `integrasi`).
-5. Core menyimpan skor, status lulus, ID sesi, dan versi panduan saja. Aturan lulusnya: skor minimal 75 tanpa miskonsepsi pada `incident_type` dan `severity`, per versi panduan, dan boleh mencoba lagi 24 jam setelah gagal.
+1. Di layar Sertifikasi Pelapor, aplikasi membuka sesi di layanan integrasi RUAS (`antislop-int.stei.fun`, di luar STB).
+2. Layanan integrasi meminta pertanyaan pembuka Lumi, lalu meneruskan setiap penjelasan pelapor bersama seluruh transkrip.
+3. Saat pelapor selesai, layanan integrasi meminta penilaian LumiSeal atas transkrip yang tersimpan di server dan meneruskan skor `overall` ke core (`POST /api/credibility/certifications`, API key `integrasi`).
+4. Core memutuskan: **lulus bila skor minimal 75**, berlaku per versi panduan, dengan jeda 24 jam setelah gagal. Core hanya menyimpan skor, status lulus, ID sesi, dan versi panduan.
+5. Masukan LumiSeal ditampilkan ke pelapor sebagai umpan balik.
 
-Peserta dikenali LumiSeal hanya dengan ID akun RUAS, tanpa email atau nama. Layanan integrasi tidak berjalan di STB.
+LumiSeal hanya menerima ID sesi acak, topik, tujuan belajar, dan teks penjelasan. Email, nama, dan ID akun RUAS tidak dikirim.
 
-## Sudah pasti
+## Kontrak yang dipakai (sudah pasti)
 
-| Hal | Sumber |
+Sumber: OpenAPI LumiSeal 0.3.0 di `https://navyseal.stei.site/api/docs`, diuji langsung pada 9 Desember 2026 (respons 200, sekitar 0,2 detik).
+
+| Endpoint | Body | Respons |
+| --- | --- | --- |
+| `POST /student/reply` | `{session: {id, topic, objectives, difficulty}, messages: [...]}` | `{text, replyType}`; dengan `messages` kosong, Lumi membuka sesi dengan pertanyaan |
+| `POST /assessment/evaluate` | sama | `{overall, conceptualAccuracy, completeness, clarity, useOfExamples, misconceptions[], conceptsToImprove[], recommendations[]}`, skor 0–100 |
+
+- Pesan: `{id, sender: "user" | "student", text, createdAt, replyType?}`. `createdAt` wajib; tanpa itu LumiSeal menjawab `400`.
+- `difficulty`: `Beginner`, `Intermediate`, atau `Advanced`. RUAS memakai `Beginner`.
+- Kedua endpoint tanpa autentikasi dan tanpa penyimpanan di sisi LumiSeal. Transkrip disimpan layanan integrasi RUAS.
+- Batas pemanggilan: belum dinyatakan LumiSeal. RUAS memanggil satu kali per penjelasan (paling banyak 12 per sesi) dan satu kali penilaian per sesi.
+
+## Keputusan dan keterbatasan
+
+- **Aturan lulus.** Miskonsepsi LumiSeal berupa teks bebas, bukan kode konsep `incident_type` atau `severity`. Karena itu RUAS tidak mengirim miskonsepsi ke core, dan kelulusan hanya ditentukan skor `overall` minimal 75 (keputusan 9 Desember 2026). Miskonsepsi tetap ditampilkan ke pelapor.
+- **Materi.** LumiSeal tidak membaca PDF panduan lewat API (field `documents` hanya nama file). Penilaian didasarkan pada topik dan tujuan belajar yang dikirim RUAS; teks tujuan belajar ada di `integration/src/constants.py`.
+- **Mode penilaian.** Health LumiSeal melaporkan `mode: persona`. Belum dikonfirmasi ke kelompok LumiSeal apakah penilaian memakai model AI atau aturan tetap.
+- **Akun LumiSeal tidak dipakai.** LumiSeal juga punya akun dan penyimpanan sesi (`/auth/*`, `PUT /sessions/{id}`), tetapi RUAS tidak memakainya agar pelapor tidak perlu membuat akun kedua.
+
+## Bila LumiSeal tidak tersedia
+
+Layanan integrasi menjawab `503`. Transkrip tidak berubah, dan pelapor bisa mencoba lagi. Aplikasi menampilkan banner "LumiSeal belum tersedia". Bila `LUMISEAL_BASE_URL` kosong, jawabannya `503 CONTRACT_UNAVAILABLE`.
+
+## Kontak dan kesepakatan
+
+| Hal | Isi |
 | --- | --- |
-| Sisi RUAS: endpoint layanan integrasi, penerusan ke core, aturan lulus, data yang disimpan | Kode `integration/` dan `backend/core-service/src/modules/credibility/` |
-| LumiSeal merencanakan REST API `/api/v1` berformat JSON dengan API key, pencatatan penggunaan, dan pembatasan laju (Open Host Service) | Laporan DDD LumiSeal (Tugas 1) |
-| Sesi LumiSeal dibuat dari topik, tujuan belajar, dan PDF referensi, dengan mode pemula, menengah, atau lanjutan | Laporan DDD LumiSeal |
-| Asesmen berisi skor 0–100, miskonsepsi, konsep yang perlu dipelajari lagi, dan rekomendasi | Laporan DDD LumiSeal |
-| Repo publik LumiSeal masih prototipe v0.2 (`https://navyseal.stei.site/api`) dengan `GET /health`, `POST /student/reply`, dan `POST /assessment/evaluate`. Server tidak menyimpan sesi, dan belum ada API key, ID sesi, unggah PDF, maupun webhook | Repo `Almerosaurus/LumiSeal`, dicek 4 Desember 2026. Saat itu server menjawab HTTP 530 (tunnel tidak terhubung) |
-
-## Masih ditunggu dari LumiSeal
-
-- Endpoint `/api/v1` untuk membuat sesi dan membaca status sesi, termasuk cara mengirim PDF panduan (URL atau unggah).
-- Header API key dan cara mendapatkan key.
-- Nama field request dan response, termasuk ID sesi dan tautan sesi untuk peserta.
-- Daftar status sesi, skala skor, dan kode konsep miskonsepsi (perlu dipetakan ke `incident_type` dan `severity`).
-- Webhook keluar: header tanda tangan, algoritma, secret, dan bentuk body. Bila tidak ada webhook, cukup pengecekan status.
-- Masa berlaku sesi. Jendela pakai ulang 30 menit di `integration/src/constants.py` adalah nilai awal usulan.
-
-## Perilaku saat ini
-
-`LumiSealAdapter` (`integration/src/lumiseal.py`) menjawab `503 CONTRACT_UNAVAILABLE`, bahkan setelah `LUMISEAL_BASE_URL` dan `LUMISEAL_API_KEY` diisi. Tidak ada request yang dikirim ke LumiSeal dan tidak ada skor tiruan. Prototipe v0.2 sengaja tidak dipasangkan: alurnya berbeda (pemanggil menjalankan percakapan sendiri), tidak ada autentikasi, PDF panduan tidak dipakai, dan servernya sedang mati.
-
-Mobile menampilkan banner "LumiSeal belum tersedia" di layar Sertifikasi Pelapor. Setelah kontrak tersedia, cukup isi empat metode adapter (`create_session`, `get_session`, `verify_webhook`, `parse_webhook`), dan bagian lain tidak perlu diubah.
+| Kelompok | LumiSeal (18224070, 18224100) |
+| Base URL | `https://navyseal.stei.site/api` |
+| Endpoint yang dipakai RUAS | `POST /student/reply`, `POST /assessment/evaluate` |
+| Kontak | _diisi kelompok_ |

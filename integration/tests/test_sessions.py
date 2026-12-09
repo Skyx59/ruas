@@ -1,150 +1,177 @@
 from datetime import UTC, datetime, timedelta
 
-from src.constants import SESSION_REUSE_WINDOW
+from src.constants import MAX_USER_MESSAGES, MESSAGE_MAX_LENGTH, MIN_USER_MESSAGES_TO_FINISH, SESSION_REUSE_WINDOW
 from src.http import UpstreamError
 from src.sessions import connection_to
-from tests.conftest import INTEGRATION_KEY
 
 
-def test_starting_needs_a_ruas_token(world):
+def started(world, account=None):
+    account = account or world.user()
+    response = world.start(account)
+    assert response.status_code == 201, response.text
+    return account, response.json()
+
+
+def explained(world, account, session_id, times):
+    for index in range(times):
+        response = world.explain(account, session_id, f"Penjelasan ke-{index + 1} tentang jenis dan keparahan.")
+        assert response.status_code == 200, response.text
+    return response.json()
+
+
+# --- memulai sesi ---------------------------------------------------------------------------
+
+
+def test_start_needs_a_valid_active_ruas_account(world):
     assert world.client.post("/api/certifications/sessions").status_code == 401
-    response = world.client.post("/api/certifications/sessions", headers={"Authorization": "Bearer palsu"})
-    assert response.status_code == 401 and response.json()["error"]["code"] == "unauthorized"
-    assert world.lumiseal.created == []
-
-
-def test_blocked_accounts_cannot_start(world):
     account = world.user()
     world.core.inactive.add(account.id)
     assert world.start(account).status_code == 401
 
 
-def test_lumiseal_not_configured_is_contract_unavailable(app):
-    app.app.state.certifications.core.send = lambda *a, **k: {"id": "u-1", "is_active": True}
-    response = app.post("/api/certifications/sessions", headers={"Authorization": "Bearer t"})
-    assert response.status_code == 503
-    assert response.json()["error"]["code"] == "CONTRACT_UNAVAILABLE"
-    assert "LUMISEAL_BASE_URL" in response.json()["error"]["message"]
+def test_start_opens_with_lumis_question_on_the_current_guide(world):
+    account, session = started(world)
+    assert session["status"] == "active" and session["guide_version"] == "v1"
+    assert session["topic"] == "Panduan Pelaporan RUAS versi v1"
+    assert [m["sender"] for m in session["messages"]] == ["student"]
+    assert session["explanations"] == 0 and session["max_explanations"] == MAX_USER_MESSAGES
+    call = world.lumiseal.calls[0]
+    assert call.url == "https://lumiseal.test/api/student/reply" and call.body["messages"] == []
+    assert call.body["session"]["id"] == session["session_id"] and call.body["session"]["difficulty"] == "Beginner"
 
 
-def test_guide_not_configured_on_core_is_contract_unavailable(world):
-    world.core.guide_error = UpstreamError("HTTP 503", 503, {"error": {
-        "code": "CONTRACT_UNAVAILABLE", "message": "The certification guide is not configured yet."}})
+def test_recent_active_session_is_reused_and_old_one_is_not(world):
+    account, session = started(world)
+    again = world.start(account)
+    assert again.status_code == 200 and again.json()["session_id"] == session["session_id"]
+    with connection_to(world.settings.db_path) as connection:
+        old = (datetime.now(UTC) - SESSION_REUSE_WINDOW - timedelta(minutes=1)).isoformat()
+        connection.execute("UPDATE teaching_sessions SET updated_at = ?", (old,))
+    fresh = world.start(account)
+    assert fresh.status_code == 201 and fresh.json()["session_id"] != session["session_id"]
+
+
+def test_certified_or_waiting_accounts_get_409(world):
+    certified = world.user(status="certified", guide_version="v1")
+    assert world.start(certified).status_code == 409
+    retry_at = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
+    waiting = world.user(status="failed", guide_version="v1", retry_available_at=retry_at)
+    assert world.start(waiting).status_code == 409
+    old_pass = world.user(status="certified", guide_version="v0")
+    assert world.start(old_pass).status_code == 201
+
+
+def test_unconfigured_lumiseal_is_503_contract_unavailable(world):
+    world.service.lumiseal.base_url = None
     response = world.start(world.user())
     assert response.status_code == 503 and response.json()["error"]["code"] == "CONTRACT_UNAVAILABLE"
-    assert response.json()["error"]["message"] == "The certification guide is not configured yet."
 
 
-def test_core_unreachable_is_service_unavailable(world):
-    world.core.down = True
-    response = world.start(world.user())
-    assert response.status_code == 503 and response.json()["error"]["code"] == "service_unavailable"
-
-
-def test_session_is_created_on_the_current_guide(world):
-    account = world.user()
-    response = world.start(account)
-    assert response.status_code == 201
-    body = response.json()
-    assert body["session_id"] == "ls-1" and body["session_url"] == "https://lumiseal.test/s/ls-1"
-    assert body["guide_version"] == "v1"
-    created = world.lumiseal.created[0]
-    assert created.reference == account.id  # only the RUAS account ID, no email or name
-    assert created.guide_pdf_url == "https://files.test/panduan-v1.pdf" and created.guide_version == "v1"
-    assert created.callback_url == "https://int.test/api/webhooks/lumiseal"
-    assert all("X-API-Key" not in call.headers for call in world.core.calls)  # user calls use the user's token
-
-
-def test_unfinished_session_is_reused(world):
-    account = world.user()
-    first = world.start(account).json()
-    again = world.start(account)
-    assert again.status_code == 200 and again.json()["session_id"] == first["session_id"]
-    assert len(world.lumiseal.created) == 1
-    assert world.start(world.user()).json()["session_id"] != first["session_id"]
-
-
-def test_old_or_finished_sessions_are_not_reused(world):
-    account = world.user()
-    first = world.start(account).json()["session_id"]
-    old = (datetime.now(UTC) - SESSION_REUSE_WINDOW - timedelta(seconds=1)).isoformat(timespec="microseconds")
+def test_lumiseal_down_at_start_is_503_and_nothing_stored(world):
+    world.lumiseal.down = True
+    assert world.start(world.user()).status_code == 503
     with connection_to(world.settings.db_path) as connection:
-        connection.execute("UPDATE certification_sessions SET created_at = ?", (old,))
-    second = world.start(account)
-    assert second.status_code == 201 and second.json()["session_id"] != first
+        assert connection.execute("SELECT COUNT(*) FROM teaching_sessions").fetchone()[0] == 0
 
 
-def test_already_certified_accounts_are_refused(world):
-    account = world.user(status="certified", guide_version="v1")
-    response = world.start(account)
-    assert response.status_code == 409
-    assert world.lumiseal.created == []
-    world.core.guide = {"version": "v2", "pdf_url": "https://files.test/panduan-v2.pdf"}
-    assert world.start(account).status_code == 201  # a new guide version needs a new certification
+# --- menjelaskan ----------------------------------------------------------------------------
 
 
-def test_failed_attempt_waits_for_the_retry_time(world):
-    later = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
-    response = world.start(world.user(status="failed", guide_version="v1", retry_available_at=later))
-    assert response.status_code == 409 and "retried after" in response.json()["error"]["message"]
-    earlier = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
-    assert world.start(world.user(status="failed", guide_version="v1", retry_available_at=earlier)).status_code == 201
+def test_explanation_gets_a_follow_up_and_lumiseal_sees_the_whole_transcript(world):
+    account, session = started(world)
+    body = explained(world, account, session["session_id"], 2)
+    assert [m["sender"] for m in body["messages"]] == ["student", "user", "student", "user", "student"]
+    assert body["explanations"] == 2
+    last_call = world.lumiseal.calls[-1].body["messages"]
+    assert [m["sender"] for m in last_call] == ["student", "user", "student", "user"]
 
 
-def test_status_is_only_for_the_session_owner(world):
-    owner, other = world.user(), world.user()
-    session_id = world.start(owner).json()["session_id"]
-    assert world.client.get(f"/api/certifications/sessions/{session_id}", headers=other.headers).status_code == 404
-    assert world.client.get("/api/certifications/sessions/tidak-ada", headers=owner.headers).status_code == 404
-    assert world.client.get(f"/api/certifications/sessions/{session_id}").status_code == 401
+def test_only_the_owner_can_read_or_continue_a_session(world):
+    owner, session = started(world)
+    other = world.user()
+    path = f"/api/certifications/sessions/{session['session_id']}"
+    assert world.client.get(path, headers=other.headers).status_code == 404
+    assert world.explain(other, session["session_id"]).status_code == 404
+    assert world.client.get(path, headers=owner.headers).json()["session_id"] == session["session_id"]
 
 
-def test_pending_status_forwards_nothing(world):
-    owner = world.user()
-    session_id = world.start(owner).json()["session_id"]
-    body = world.client.get(f"/api/certifications/sessions/{session_id}", headers=owner.headers).json()
-    assert body["status"] == "pending" and body["certification"] is None
-    assert world.core.submissions() == []
+def test_explanation_text_is_validated(world):
+    account, session = started(world)
+    for text in ("   ", "x" * (MESSAGE_MAX_LENGTH + 1)):
+        assert world.explain(account, session["session_id"], text).status_code == 422
 
 
-def test_completed_status_forwards_the_result_to_core(world):
-    owner = world.user()
-    session_id = world.start(owner).json()["session_id"]
-    world.complete(session_id, score=82.5, misconceptions=["detail_lokasi"])
-    body = world.client.get(f"/api/certifications/sessions/{session_id}", headers=owner.headers).json()
-    assert body["status"] == "completed"
-    assert body["certification"]["passed"] is True and body["certification"]["tier"] == "tersertifikasi"
-    [submission] = world.core.submissions()
-    assert submission.headers == {"X-API-Key": INTEGRATION_KEY}
-    assert submission.body == {"session_id": session_id, "user_id": owner.id, "guide_version": "v1",
-                               "score": 82.5, "misconceptions": ["detail_lokasi"]}
-    # Asking again forwards again; the core answers idempotently per session ID.
-    assert world.client.get(f"/api/certifications/sessions/{session_id}", headers=owner.headers).status_code == 200
+def test_explanation_limit(world):
+    account, session = started(world)
+    explained(world, account, session["session_id"], MAX_USER_MESSAGES)
+    assert world.explain(account, session["session_id"]).status_code == 409
 
 
-def test_result_rejected_by_core_is_a_conflict(world):
-    owner = world.user()
-    session_id = world.start(owner).json()["session_id"]
-    world.complete(session_id)
-    world.core.submit_error = UpstreamError("HTTP 409", 409, {"error": {
-        "code": "conflict", "message": "The session used a guide version that is not the current one."}})
-    response = world.client.get(f"/api/certifications/sessions/{session_id}", headers=owner.headers)
-    assert response.status_code == 409
-    assert response.json()["error"]["message"] == "The session used a guide version that is not the current one."
+def test_lumiseal_down_keeps_the_transcript_unchanged(world):
+    account, session = started(world)
+    world.lumiseal.down = True
+    assert world.explain(account, session["session_id"]).status_code == 503
+    world.lumiseal.down = False
+    path = f"/api/certifications/sessions/{session['session_id']}"
+    assert len(world.client.get(path, headers=account.headers).json()["messages"]) == 1
 
 
-def test_missing_integration_key_is_contract_unavailable(world):
-    owner = world.user()
-    session_id = world.start(owner).json()["session_id"]
-    world.complete(session_id)
+# --- menyelesaikan --------------------------------------------------------------------------
+
+
+def test_finish_needs_enough_explanations(world):
+    account, session = started(world)
+    explained(world, account, session["session_id"], MIN_USER_MESSAGES_TO_FINISH - 1)
+    assert world.finish(account, session["session_id"]).status_code == 409
+
+
+def test_finish_records_lumiseals_overall_score_in_the_core(world):
+    account, session = started(world)
+    explained(world, account, session["session_id"], MIN_USER_MESSAGES_TO_FINISH)
+    response = world.finish(account, session["session_id"])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    submission = world.core.submissions()[0]
+    assert submission.headers["X-API-Key"] == "ruas_integration_test_key"
+    assert submission.body == {"session_id": session["session_id"], "user_id": account.id, "guide_version": "v1",
+                               "score": 82, "misconceptions": []}
+    assert body["certification"]["passed"] is True and body["certification"]["score"] == 82
+    assert body["feedback"]["misconceptions"] == ["Ringan dan sedang masih tertukar."]
+    assert body["session"]["status"] == "completed"
+    evaluated = world.lumiseal.calls[-1]
+    assert evaluated.url.endswith("/assessment/evaluate") and len(evaluated.body["messages"]) == 5
+    assert world.finish(account, session["session_id"]).status_code == 409
+    assert world.explain(account, session["session_id"]).status_code == 409
+
+
+def test_low_score_is_recorded_as_not_passed(world):
+    world.lumiseal.overall = 61
+    account, session = started(world)
+    explained(world, account, session["session_id"], MIN_USER_MESSAGES_TO_FINISH)
+    body = world.finish(account, session["session_id"]).json()
+    assert body["certification"]["passed"] is False and body["feedback"]["overall"] == 61
+
+
+def test_core_down_at_finish_keeps_the_session_active_for_a_retry(world):
+    account, session = started(world)
+    explained(world, account, session["session_id"], MIN_USER_MESSAGES_TO_FINISH)
+    world.core.submit_error = UpstreamError("ConnectionRefusedError")
+    assert world.finish(account, session["session_id"]).status_code == 503
+    world.core.submit_error = None
+    assert world.finish(account, session["session_id"]).status_code == 200
+
+
+def test_core_rejection_is_409_with_its_message(world):
+    account, session = started(world)
+    explained(world, account, session["session_id"], MIN_USER_MESSAGES_TO_FINISH)
+    world.core.submit_error = UpstreamError("HTTP 409", 409, {"error": {"code": "conflict", "message": "Guide version changed."}})
+    response = world.finish(account, session["session_id"])
+    assert response.status_code == 409 and response.json()["error"]["message"] == "Guide version changed."
+
+
+def test_missing_integration_key_is_503_contract_unavailable(world):
+    account, session = started(world)
+    explained(world, account, session["session_id"], MIN_USER_MESSAGES_TO_FINISH)
     world.service.core.api_key = None
-    response = world.client.get(f"/api/certifications/sessions/{session_id}", headers=owner.headers)
-    assert response.status_code == 503 and "RUAS_INTEGRATION_API_KEY" in response.json()["error"]["message"]
-
-
-def test_rejected_integration_key_is_a_bad_gateway(world):
-    owner = world.user()
-    session_id = world.start(owner).json()["session_id"]
-    world.complete(session_id)
-    world.core.submit_error = UpstreamError("HTTP 403", 403, None)
-    assert world.client.get(f"/api/certifications/sessions/{session_id}", headers=owner.headers).status_code == 502
+    response = world.finish(account, session["session_id"])
+    assert response.status_code == 503 and response.json()["error"]["code"] == "CONTRACT_UNAVAILABLE"

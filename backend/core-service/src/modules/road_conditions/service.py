@@ -411,11 +411,21 @@ class RoadConditionService:
             return None
         return self._view(assessed, user_id)
 
+    def incident_statuses(self, incident_ids: list[str]) -> dict[str, str]:
+        """Current status of each incident, evaluated now (used by report photos)."""
+        if not incident_ids:
+            return {}
+        self.flood_evidence.prepare()
+        now = datetime.now(UTC)
+        with connection_to(self.db_path) as connection:
+            assessed = self._assess(connection, self._incident_rows(connection, list(incident_ids)), now)
+        return {key: value.evaluation.status for key, value in assessed.items()}
+
     def incident_reports(self, incident_id: UUID) -> list[sqlite3.Row]:
         """Visible reports of an incident, oldest first. Owner IDs are for ADMIN views only."""
         with connection_to(self.db_path) as connection:
             return connection.execute(
-                "SELECT id, created_at, severity, description, owner_id FROM road_reports "
+                "SELECT id, created_at, severity, description, owner_id, photo_bytes FROM road_reports "
                 "WHERE incident_id = ? AND moderation_status = 'visible' ORDER BY created_at, id",
                 (str(incident_id),),
             ).fetchall()

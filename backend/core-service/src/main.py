@@ -19,6 +19,7 @@ from src.modules.environment.open_meteo import OpenMeteoAdapter
 from src.modules.environment.petabencana import PetaBencanaAdapter
 from src.modules.environment.router import router as environment_router
 from src.modules.identity.admin_router import router as admin_router
+from src.modules.moderation.router import router as moderation_router
 from src.modules.identity.api_keys import ApiClientRepository
 from src.modules.identity.rate_limit import HashSlots, LoginLimiter, RegisterLimiter
 from src.modules.identity.repository import UserRepository
@@ -27,6 +28,7 @@ from src.modules.identity.security import IdentitySecurity
 from src.modules.identity.tokens import RefreshTokenRepository
 from src.modules.road_conditions.incidents_router import router as incidents_router
 from src.modules.road_conditions.repository import ReportRepository
+from src.modules.road_conditions.photos import PhotoService
 from src.modules.road_conditions.router import router as reports_router
 from src.modules.road_conditions.service import RoadConditionService
 from src.modules.route_recommendation.ors import OrsAdapter
@@ -91,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.road_conditions = RoadConditionService(
         settings.db_path, app.state.standing_provider, app.state.flood_evidence, app.state.event_bus
     )
+    app.state.photos = PhotoService(settings.db_path, settings.photo_dir or settings.db_path.parent / "photos", app.state.road_conditions)
     app.state.ors = OrsAdapter(
         settings.db_path, settings.ors_base_url, settings.ors_geocode_base_url,
         settings.ors_api_key.get_secret_value() if settings.ors_api_key else None,
@@ -106,6 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(health_router)
     api.include_router(identity_router)
     api.include_router(admin_router)
+    api.include_router(moderation_router)
     api.include_router(reports_router, responses={422: {"model": ErrorResponse}})
     api.include_router(incidents_router)
     api.include_router(credibility_router)

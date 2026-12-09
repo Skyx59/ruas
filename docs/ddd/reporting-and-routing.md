@@ -43,9 +43,9 @@ Status dicek berurutan, dan yang pertama terpenuhi yang berlaku:
   - ADMIN yang ikut melapor atau mengonfirmasi kejadian itu tidak bisa memutusnya.
 - **Identitas pelapor** tidak pernah muncul di respons publik. Hanya ADMIN yang melihat nama akun, tingkat, dan rasio terbantah pelapor di detail kejadian.
 
-### Foto (P2, ditunda)
+### Foto (P2)
 
-1 JPG per laporan, maksimal 500 KB, disimpan di volume Docker (bukan di database), dengan batas total 2 GB (unggahan ditolak bila penuh). Foto dihapus saat kejadian `resolved` atau `expired`, atau saat laporannya dimoderasi. Foto tidak memengaruhi status. **Belum diimplementasikan**; `has_photo` selalu `false`.
+1 JPG per laporan, maksimal 500 KB (dikompres di ponsel), disimpan di volume Docker `core-photos` (bukan di database), dengan batas total 2 GB: unggahan ditolak bila penuh. Hanya pelapor yang mengunggah; siapa pun boleh melihat foto laporan yang kejadiannya masih aktif. Foto dihapus saat laporannya dihapus sebagai spam, saat ADMIN memutus kejadian selesai, atau saat kejadian `resolved` atau `expired`. Tanpa scheduler, penghapusan karena kejadian berakhir terjadi saat foto diminta atau saat ada unggahan baru. Foto tidak memengaruhi status.
 
 ## Kredibilitas
 
@@ -84,7 +84,7 @@ Status dicek berurutan, dan yang pertama terpenuhi yang berlaku:
 
 - Open-Meteo per jam, di-cache 1 jam per petak sekitar 5,5 km. PetaBencana diambil paling sering tiap 10 menit, dengan laporan 24 jam terakhir.
 - Bila sumber gagal, cache terakhir dipakai beserta waktunya (`stale`, `fetched_at`). Tanpa cache, endpoint menjawab `503`.
-- `GET /environment/floods` (P2) ditunda; data banjir sudah dipakai secara internal.
+- `GET /environment/floods` (P2) menampilkan laporan banjir PetaBencana 6 jam terakhir di sekitar titik (nilai awal usulan, sama dengan masa berlaku kejadian flood).
 
 ## Paket dan akses
 

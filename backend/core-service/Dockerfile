@@ -10,7 +10,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt \
     && groupadd --gid 10001 ruas \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin ruas \
-    && install -d -o ruas -g ruas -m 0750 /app/data
+    && install -d -o ruas -g ruas -m 0750 /app/data /app/photos
 
 COPY src/ ./src/
 USER 10001:10001

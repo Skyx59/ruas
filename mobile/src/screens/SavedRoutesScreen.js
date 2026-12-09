@@ -42,10 +42,10 @@ function ProgramRow({ program, onPress }) {
       {badge ? <><AppText variant="tinyStrong" color={theme.colors.primary}>{badge.day}</AppText><AppText variant="heading" color={theme.colors.dark}>{badge.date}</AppText></> : <Icon name="calendar" size={18} />}
     </View>
     <View style={layout.flex}>
-      <AppText variant="label" numberOfLines={1}>{program.name}{program.targetDistanceMeters ? ` · ${formatDistance(program.targetDistanceMeters)}` : ''}</AppText>
-      <AppText variant="tiny" color={theme.colors.muted} numberOfLines={1}>{[program.scheduledAt && formatTime(program.scheduledAt), program.locationLabel].filter(Boolean).join(' · ') || 'Jadwal belum terbaca'}</AppText>
+      <AppText variant="label" numberOfLines={1}>{program.sportLabel ? `${program.sportLabel} · ` : ''}{program.name}{program.targetDistanceMeters ? ` · ${formatDistance(program.targetDistanceMeters)}` : ''}</AppText>
+      <AppText variant="tiny" color={theme.colors.muted} numberOfLines={1}>{[program.scheduledAt && formatTime(program.scheduledAt), program.durationMinutes && `${program.durationMinutes} mnt`, program.locationLabel].filter(Boolean).join(' · ') || 'Jadwal belum terbaca'}</AppText>
     </View>
-    <Badge tone="muted">{program.assessable ? 'Belum dinilai' : 'Dalam ruangan'}</Badge>
+    <Badge tone="muted">{program.assessable ? 'Belum dinilai' : 'Bukan lari'}</Badge>
   </Card></Pressable>;
 }
 
@@ -61,7 +61,7 @@ function SafeRunning({ navigation }) {
   return <View style={layout.group}>
     {data?.fromCache && <PartnerBanner title="TrainTracker tidak dapat dihubungi" detail={`Menampilkan jadwal terakhir · ${formatDate(data.fetchedAt, { weekday: false })} ${formatTime(data.fetchedAt)}`} onRetry={schedule.reload} />}
     <ResourceView resource={schedule} partner="TrainTracker" loading={<LoadingState message="Memuat jadwal dari TrainTracker…" height={100} />} errorTitle="Jadwal belum bisa dimuat"
-      empty={<EmptyState icon="calendar" title="Belum ada program latihan" detail="Program Lari dari TrainTracker akan tampil di sini." />} isEmpty={value => !value.programs.length}>
+      empty={<EmptyState icon="calendar" title="Belum ada program latihan" detail="Jadwal latihan luar ruangan dari program aktif TrainTracker akan tampil di sini." />} isEmpty={value => !value.programs.length}>
       {value => <>
         {value.programs.map(program => <ProgramRow key={program.id} program={program} onPress={() => navigation.navigate('DetailJadwalLari', { program, stats: value.stats })} />)}
         {!value.fromCache && <AppText variant="tiny" color={theme.colors.muted}>Jadwal dari TrainTracker · diperbarui {formatTime(value.fetchedAt)}</AppText>}

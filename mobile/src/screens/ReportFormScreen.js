@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, Notice, ProgressBar, Screen, TextLink, layout } from '../components/ui';
 import { TypeIcon } from '../components/incidents';
@@ -13,6 +14,7 @@ import { getDeviceLocation, getWitnessPosition } from '../services/deviceLocatio
 import { distanceMeters } from '../utils/geo';
 import { DESCRIPTION_MAX, validateReport } from '../utils/validation';
 import { formatDistance, formatTime } from '../utils/format';
+import { compressPhoto } from '../utils/photo';
 import { theme } from '../theme';
 
 /** ADMIN hanya memoderasi: tab Lapor menjelaskan alasannya, tanpa form. */
@@ -39,8 +41,19 @@ function ReportForm({ navigation }) {
   const [description, setDescription] = useState('');
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState('');
+  const [photo, setPhoto] = useState(null);
   const action = useAction();
   const gps = useAction();
+  const photoAction = useAction();
+
+  /** Pilih satu foto dari galeri, lalu kompres di ponsel sampai di bawah 500 KB. */
+  async function pickPhoto() {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) throw new Error('Izin galeri belum diberikan. Foto bersifat opsional.');
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false });
+    if (picked.canceled || !picked.assets?.length) return;
+    setPhoto(await compressPhoto(picked.assets[0]));
+  }
   const credibility = useResource(() => ruas.credibility(), [signedIn], { enabled: signedIn });
   const quota = credibility.data?.reportQuota;
   const exhausted = quota?.remaining === 0;
@@ -66,13 +79,20 @@ function ReportForm({ navigation }) {
       if (radius != null && away > radius + position.accuracy) {
         throw new Error(`Titik kejadian berjarak ${formatDistance(away)} dari posisi Anda. Laporan hanya bisa dikirim dalam ${formatDistance(radius)} dari kejadian.`);
       }
-      return ruas.createReport({ ...draft, position });
-    }, report => {
+      const report = await ruas.createReport({ ...draft, position });
+      // Foto diunggah setelah laporan tercatat. Bila gagal, laporan tetap ada; foto bersifat opsional.
+      let photoError = null;
+      if (photo) {
+        try { await ruas.uploadReportPhoto(report.id, photo); } catch (error) { photoError = error.message; }
+      }
+      return { report, photoError };
+    }, ({ report, photoError }) => {
       setDescription('');
       setReportLocation(null);
+      setPhoto(null);
       credibility.reload();
-      if (report.incidentId) navigation.navigate('DetailKejadian', { incidentId: report.incidentId });
-      else setSent('Laporan diterima. Laporan ini belum digabungkan ke kejadian.');
+      if (report.incidentId) navigation.navigate('DetailKejadian', { incidentId: report.incidentId, notice: photoError ? `Laporan terkirim tanpa foto: ${photoError}` : null });
+      else setSent(photoError ? `Laporan diterima tanpa foto: ${photoError}` : 'Laporan diterima. Laporan ini belum digabungkan ke kejadian.');
     });
   }
 
@@ -128,10 +148,18 @@ function ReportForm({ navigation }) {
 
     <View style={layout.group}>
       <View style={layout.between}><AppText variant="heading">Foto</AppText><AppText variant="tiny" color={theme.colors.muted}>Opsional</AppText></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.border, backgroundColor: theme.colors.surface, opacity: 0.7 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={20} color={theme.colors.muted} /></View>
-        <View style={layout.flex}><AppText variant="label">Unggah foto belum tersedia</AppText><AppText variant="tiny" color={theme.colors.muted}>Foto (1 JPG, maks. 500 KB) menyusul setelah server mendukungnya. Laporan teks tetap tercatat penuh.</AppText></View>
+      {photo ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}>
+        <Image source={{ uri: photo.uri }} accessibilityLabel="Pratinjau foto kejadian" style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: theme.colors.background }} />
+        <View style={[layout.flex, { gap: 2 }]}><AppText variant="label">Foto siap dikirim</AppText><AppText variant="tiny" color={theme.colors.muted}>JPG {Math.ceil(photo.bytes / 1024)} KB · dikompres di ponsel</AppText></View>
+        <TextLink color={theme.colors.danger} onPress={() => setPhoto(null)}>Hapus</TextLink>
       </View>
+        : <Pressable accessibilityRole="button" accessibilityLabel="Tambah satu foto kejadian" disabled={photoAction.busy} onPress={() => photoAction.run(pickPhoto)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}>
+          <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={20} color={theme.colors.muted} /></View>
+          <View style={layout.flex}><AppText variant="label">{photoAction.busy ? 'Mengompres foto…' : 'Tambah 1 foto'}</AppText><AppText variant="tiny" color={theme.colors.muted}>JPG maks. 500 KB, dikompres otomatis. Hindari wajah dan pelat nomor.</AppText></View>
+          <Icon name="plus" size={20} color={theme.colors.primary} />
+        </Pressable>}
+      <Feedback message={photoAction.message} />
     </View>
 
     {signedIn && credibility.data && !certified && <Notice icon="award" title="Naikkan bobot laporan Anda" detail="Ikuti Sertifikasi Pelapor di LumiSeal" onPress={() => navigation.navigate('SertifikasiPelapor')} />}

@@ -46,6 +46,7 @@ function ConfirmBox({ incident, signedIn, weight, onConfirm, action, navigation,
 
 export default function IncidentDetailScreen({ route, navigation }) {
   const { signedIn, isAdmin, profile, deviceLocation, locate } = useAppContext();
+  const notice = route.params?.notice;
   const id = route.params?.incidentId;
   const incident = useResource(() => ruas.getIncident(id), [id, signedIn]);
   const rules = useWitnessRules();
@@ -70,6 +71,7 @@ export default function IncidentDetailScreen({ route, navigation }) {
 
   return <Screen>
     <Header navigation={navigation} title="Detail Kejadian" />
+    {notice ? <Feedback message={notice} /> : null}
     {incident.status === 'loading' && !item ? <LoadingState message="Memuat kejadian…" height={240} />
       : incident.status === 'error' && !item ? <ErrorState error={incident.error} title="Kejadian belum bisa dimuat" onRetry={incident.reload} />
         : item && <>

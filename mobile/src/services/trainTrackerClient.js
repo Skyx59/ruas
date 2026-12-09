@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isUnavailable } from './createApiClient';
-import { accountFrom, programsFrom, runningStats, tokensFrom } from './trainTrackerAdapter';
+import { accountFrom, localDate, outdoorProfileFrom, tokensFrom } from './trainTrackerAdapter';
 
 // TrainTracker dipanggil langsung dari ponsel dengan token milik pengguna.
 // Token hanya disimpan di SecureStore lewat authSession dan tidak pernah dikirim ke RUAS.
 
-const CACHE_KEY = 'traintracker.schedule.v1';
+const CACHE_KEY = 'traintracker.schedule.v2';
 
 export const scheduleCache = {
   async read() {
@@ -46,13 +46,15 @@ export function createTrainTrackerClient({ client, session, cache = scheduleCach
     },
     account: async () => accountFrom(await authed('/auth/me')),
     /**
-     * Program dan statistik lari terbaru. Bila TrainTracker tidak bisa dihubungi, jadwal dari
-     * cache terakhir dikembalikan dengan `fromCache: true` dan waktu pengambilannya.
+     * Jadwal latihan luar ruangan dan ringkasan lari 30 hari dari Open Host Service TrainTracker
+     * untuk RUAS. Bila TrainTracker tidak bisa dihubungi, jadwal dari cache terakhir dikembalikan
+     * dengan `fromCache: true` dan waktu pengambilannya.
      */
     async schedule() {
       try {
-        const [programs, sessions] = await Promise.all([authed('/programs'), authed('/sessions')]);
-        const value = { programs: programsFrom(programs), stats: runningStats(sessions), fetchedAt: now().toISOString() };
+        const today = now();
+        const body = await authed('/partners/outdoor-profile', { query: { date: localDate(today) } });
+        const value = { ...outdoorProfileFrom(body, today), fetchedAt: today.toISOString() };
         await cache.write(value);
         return { ...value, fromCache: false };
       } catch (error) {
