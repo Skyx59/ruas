@@ -306,15 +306,20 @@ const point = value => ({ latitude: value.coordinate.latitude, longitude: value.
 export const ADMIN_MODERATES_ONLY = 'Akun admin khusus moderasi. Gunakan akun pengguna untuk fitur ini.';
 const isAdminRefusal = error => /moderation only/i.test(error?.serverMessage || '');
 
-/** Pesan Indonesia untuk penolakan aturan saksi (422 pada `position`). */
+/**
+ * Pesan Indonesia untuk penolakan 422 pada `position`. "Terlalu jauh" hanya bila server menyebut
+ * jaraknya; server yang belum mengenal `position` (versi sebelum aturan saksi) dijelaskan apa adanya.
+ */
 function witnessMessage(error) {
   const issue = (error?.issues || []).find(item => Array.isArray(item.field) && item.field[1] === 'position');
   if (!issue) return 'Data yang dikirim belum valid. Periksa kembali isian Anda.';
+  const text = String(issue.message || '');
+  if (/extra inputs/i.test(text)) return 'Server RUAS belum diperbarui ke versi yang memeriksa lokasi pelapor, jadi laporan dan konfirmasi belum bisa dikirim.';
   if (issue.field[2] === 'accuracy_meters') return 'Akurasi GPS terlalu rendah. Pindah ke tempat terbuka lalu coba lagi.';
-  const [distance, radius] = (String(issue.message).match(/\d+/g) || []).map(Number);
-  return distance && radius
-    ? `Anda berjarak ${distance} m dari titik kejadian. Laporan dan konfirmasi hanya diterima dalam ${radius} m.`
-    : 'Anda berada terlalu jauh dari titik kejadian.';
+  const match = text.match(/You are (\d+) m .*within (\d+) m/i);
+  return match
+    ? `Anda berjarak ${match[1]} m dari titik kejadian. Laporan dan konfirmasi hanya diterima dalam ${match[2]} m.`
+    : 'Posisi GPS tidak valid. Coba lagi.';
 }
 
 const toPosition = position => ({ latitude: position.coordinate.latitude, longitude: position.coordinate.longitude, accuracy_meters: position.accuracy });

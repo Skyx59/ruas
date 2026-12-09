@@ -204,6 +204,13 @@ describe('createRuasApi', () => {
     await expect(api.confirmIncident(incident.id, 'ongoing', witness)).rejects.toThrow('Akurasi GPS terlalu rendah');
   });
 
+  test('server lama yang belum mengenal position tidak dilaporkan sebagai "terlalu jauh"', async () => {
+    const outdated = Object.assign(new Error('x'), { status: 422, issues: [{ field: ['body', 'position'], message: 'Extra inputs are not permitted' }] });
+    const api = createRuasApi({ client: fakeClient({ 'POST /road-reports': () => { throw outdated; } }), session: fakeSession() });
+    const sending = api.createReport({ location: { coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: 'x', position: witness });
+    await expect(sending).rejects.toThrow('Server RUAS belum diperbarui');
+  });
+
   test('akun admin yang ditolak (403 moderation only) mendapat pesan moderasi', async () => {
     const refused = Object.assign(new Error('x'), { status: 403, serverMessage: 'Admin accounts are for moderation only. Use a user account for this feature.' });
     const api = createRuasApi({ client: fakeClient({ 'POST /road-reports': () => { throw refused; }, 'POST /subscriptions/checkout': () => { throw refused; } }), session: fakeSession() });

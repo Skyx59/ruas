@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { ActivityIndicator, Animated, Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
@@ -44,7 +44,11 @@ export function Screen({ children, contentStyle, scroll = true, footer, refreshC
   const content = scroll
     ? <KeyboardAwareScrollView bottomOffset={footer ? footerHeight + 12 : 24} refreshControl={refreshControl} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</KeyboardAwareScrollView>
-    : <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>;
+    // Layar tanpa gulir (peta, pemilih lokasi) mengecil di atas keyboard, sehingga isi bagian bawah
+    // seperti peta tetap terlihat saat mengetik. Tinggi keyboard dihitung relatif ke posisi view ini.
+    : <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.flex}>
+      <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>
+    </KeyboardAvoidingView>;
   return <SafeAreaView edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={styles.screen}>
     <View style={styles.flex}>{content}</View>
     {footer && <KeyboardStickyView offset={{ closed: 0, opened: footerGap }}>
