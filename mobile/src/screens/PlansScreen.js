@@ -51,7 +51,13 @@ export default function PlansScreen({ navigation }) {
             <Feature text={`${free.savedRouteLimit} rute tersimpan`} />
           </Card>}
           {plus && <GradientCard style={{ gap: 10 }}>
-            <View style={layout.between}><Badge tone="plus">PLUS</Badge><AppText color={theme.colors.surface}><AppText style={{ fontFamily: theme.fonts.bold, fontSize: 24 }} color={theme.colors.surface}>{formatRupiah(plus.price)}</AppText> /{plus.periodDays} hari</AppText></View>
+            <View style={layout.between}>
+              <Badge tone="plus">PLUS</Badge>
+              <View style={[layout.row, { alignItems: 'baseline', gap: 4 }]}>
+                <AppText style={{ fontFamily: theme.fonts.bold, fontSize: 24, lineHeight: 31 }} color={theme.colors.surface}>{formatRupiah(plus.price)}</AppText>
+                <AppText variant="caption" color="#DDE4FF">/{plus.periodDays} hari</AppText>
+              </View>
+            </View>
             {current === 'plus' && activeUntil && <Badge tone="light">Aktif hingga {formatDate(activeUntil, { weekday: false })}</Badge>}
             <Feature light text={`${plus.savedRouteLimit} rute tersimpan`} />
             {plus.features.filter(text => !free?.features.includes(text)).map(text => <Feature light key={text} text={text} />)}

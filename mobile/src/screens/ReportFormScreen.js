@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, Notice, ProgressBar, Screen, TextLink, layout } from '../components/ui';
 import { TypeIcon } from '../components/incidents';
@@ -13,7 +13,7 @@ import { formatTime } from '../utils/format';
 import { theme } from '../theme';
 
 export default function ReportFormScreen({ navigation }) {
-  const { reportLocation, setReportLocation, signedIn } = useAppContext();
+  const { reportLocation, setReportLocation, signedIn, deviceLocation } = useAppContext();
   const [type, setType] = useState('flood');
   const [severity, setSeverity] = useState('medium');
   const [description, setDescription] = useState('');
@@ -26,12 +26,18 @@ export default function ReportFormScreen({ navigation }) {
   const exhausted = quota?.remaining === 0;
   const certified = credibility.data && credibility.data.tier !== 'baru';
 
+  // Lokasi kejadian langsung diisi posisi GPS saat ini (bila sudah ada); pengguna tetap bisa mengubahnya.
+  useEffect(() => {
+    if (!reportLocation && deviceLocation?.coordinate) setReportLocation(deviceLocation);
+  }, [reportLocation, deviceLocation, setReportLocation]);
+
   function submit() {
     setSent('');
     const draft = { location: reportLocation, type, severity, description };
     const next = validateReport(draft);
     setErrors(next);
-    if (Object.keys(next).length) return;
+    // Pesan pertama juga ditampilkan di dekat tombol, karena isian yang salah bisa berada di luar layar.
+    if (Object.keys(next).length) return action.setMessage(Object.values(next)[0]);
     action.run(() => ruas.createReport(draft), report => {
       setDescription('');
       setReportLocation(null);

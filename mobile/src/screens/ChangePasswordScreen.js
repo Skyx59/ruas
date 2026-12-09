@@ -5,7 +5,7 @@ import { useAction } from '../hooks/useAction';
 import { validatePasswordChange } from '../utils/validation';
 
 export default function ChangePasswordScreen({ navigation }) {
-  const { changePassword, account } = useAppContext();
+  const { changePassword } = useAppContext();
   const [values, setValues] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [errors, setErrors] = useState({});
   const action = useAction();
@@ -15,7 +15,8 @@ export default function ChangePasswordScreen({ navigation }) {
     const next = validatePasswordChange(values);
     setErrors(next);
     if (Object.keys(next).length) return;
-    action.run(() => changePassword(values), () => navigation.replace('Login', { email: account?.email }));
+    // Setelah berhasil sesi dihapus, dan gerbang di RootNavigator membuka layar Login beserta pesannya.
+    action.run(() => changePassword(values));
   }
 
   return <Screen footer={<><Feedback message={action.message} /><Button title="Ganti password" busy={action.busy} onPress={submit} /></>}>

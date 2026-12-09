@@ -26,6 +26,10 @@ Nilai `EXPO_PUBLIC_*` ikut terbaca di bundle aplikasi, jadi jangan isi dengan se
 
 ## Navigasi
 
+Saat dibuka, aplikasi menampilkan animasi pembuka (logo memantul, garis rute tergambar, nama dan slogan muncul; dilewati bila pengaturan kurangi animasi aktif). Setelah itu, tanpa sesi tersimpan, layar pertama adalah **Login**, dengan pilihan Daftar atau "Lanjut tanpa akun" untuk fitur publik. Sesi tersimpan langsung membuka tab utama. Logout dan sesi kedaluwarsa kembali ke Login.
+
+Logo (`src/components/Logo.js`, `assets/icon.png`, `assets/splash-icon.png`) mengikuti brand mark Figma "RUAS · Final". Ikon aplikasi dan splash native baru terlihat di build native (APK atau development build).
+
 Tab: Home, Peta, Lapor, Rute Saya, Profil.
 
 | Layar | Isi | Endpoint |

@@ -12,7 +12,7 @@ import { BrandMark } from './LoginScreen';
 const strengthColors = [theme.colors.danger, theme.colors.warning, theme.colors.success, theme.colors.success];
 
 export default function RegisterScreen({ navigation }) {
-  const { register } = useAppContext();
+  const { register, guest } = useAppContext();
   const [values, setValues] = useState({ displayName: '', email: '', password: '', confirmPassword: '', acceptedGuide: false });
   const [errors, setErrors] = useState({});
   const action = useAction();
@@ -24,10 +24,13 @@ export default function RegisterScreen({ navigation }) {
     const next = validateCredentials(values, true);
     setErrors(next);
     if (Object.keys(next).length) return;
-    action.run(() => register({ displayName: values.displayName.trim(), email: values.email.trim(), password: values.password }), () => navigation.popTo('MainTabs', { screen: 'Profil' }));
+    // Tanpa sesi, gerbang di RootNavigator otomatis berganti ke tab utama setelah akun dibuat.
+    action.run(() => register({ displayName: values.displayName.trim(), email: values.email.trim(), password: values.password }), () => {
+      if (guest) navigation.popTo('MainTabs', { screen: 'Profil' });
+    });
   }
 
-  return <Screen footer={<View style={[layout.row, { justifyContent: 'center', paddingVertical: 8 }]}><AppText variant="caption" color={theme.colors.muted}>Sudah punya akun?</AppText><TextLink onPress={() => navigation.replace('Login')}>Masuk</TextLink></View>}>
+  return <Screen footer={<View style={[layout.row, { justifyContent: 'center', paddingVertical: 8 }]}><AppText variant="caption" color={theme.colors.muted}>Sudah punya akun?</AppText><TextLink onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login'))}>Masuk</TextLink></View>}>
     <Header navigation={navigation} title="" />
     <BrandMark />
     <View style={{ gap: 6 }}>
