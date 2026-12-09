@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { AppText, Badge, Button, Card, Header, Icon, Screen, SectionHeading, TextLink, layout, Notice } from '../components/ui';
+import { AppText, Badge, Button, Card, Header, Icon, Screen, SectionHeading, layout, Notice } from '../components/ui';
 import { EmptyState, ErrorState, LoadingState, PartnerBanner, ResourceView } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useResource } from '../hooks/useResource';
@@ -21,8 +21,8 @@ function SavedRouteCard({ route, alert, onCheck, onDelete }) {
     {alert?.reasons[0] && <AppText variant="tiny" color={theme.colors.muted}>{alert.reasons[0]}</AppText>}
     <View style={layout.divider} />
     <View style={layout.between}>
-      <TextLink color={theme.colors.danger} onPress={onDelete}>Hapus</TextLink>
-      <Button title="Cek rute" small variant="ghost" onPress={onCheck} />
+      <Button title="Hapus" small variant="danger" icon="trash-2" onPress={onDelete} />
+      <Button title="Cek rute" small variant="ghost" icon="navigation" onPress={onCheck} />
     </View>
   </Card>;
 }

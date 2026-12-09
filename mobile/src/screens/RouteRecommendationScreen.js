@@ -44,6 +44,13 @@ function departLabel(departAt) {
  */
 function DepartPanel({ departAt, onChange, onClose }) {
   const [picking, setPicking] = useState(false);
+  // Tanpa jam pilihan, panel menampilkan jam saat ini dan ikut berjalan.
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    if (departAt) return undefined;
+    const timer = setInterval(() => setClock(new Date()), 15_000);
+    return () => clearInterval(timer);
+  }, [departAt]);
   const base = departAt ? new Date(departAt) : new Date();
   function set(next) {
     const now = Date.now();
@@ -63,7 +70,7 @@ function DepartPanel({ departAt, onChange, onClose }) {
       <View>
         <AppText variant="tiny" color={theme.colors.muted}>Berangkat</AppText>
         <Pressable accessibilityRole="button" accessibilityLabel="Pilih jam berangkat" onPress={() => setPicking(true)} style={[layout.row, { gap: 6 }]}>
-          <AppText variant="number" color={theme.colors.dark}>{departLabel(departAt)}</AppText>
+          <AppText variant="number" color={theme.colors.dark}>{departAt ? departLabel(departAt) : formatTime(clock)}</AppText>
           <Icon name="edit-2" size={15} color={theme.colors.primary} />
         </Pressable>
       </View>
@@ -210,9 +217,9 @@ export default function RouteRecommendationScreen({ navigation }) {
             </Card>}
             {evaluation.data.departureNote && !isAdmin && (plan === 'plus'
               ? <AppText variant="caption" color={theme.colors.muted}>{evaluation.data.departureNote}</AppText>
-              : <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PaketPlus')} hitSlop={6} style={[layout.row, { gap: 6 }]}>
-                <Icon name="clock" size={14} color={theme.colors.primary} />
+              : <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PaketPlus')} hitSlop={6} style={[layout.row, { gap: 2 }]}>
                 <AppText variant="tiny" color={theme.colors.primary} style={{ fontFamily: theme.fonts.medium }}>Lihat jam berangkat yang lebih aman dengan Plus</AppText>
+                <Icon name="chevron-right" size={16} color={theme.colors.primary} />
               </Pressable>)}
           </>}
   </Screen>;

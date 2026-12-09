@@ -11,7 +11,7 @@ import { useResource } from '../hooks/useResource';
 import { useWitnessRules } from '../hooks/useWitnessRules';
 import { ruas } from '../services';
 import { getWitnessPosition } from '../services/deviceLocation';
-import { formatDistance, formatMoment, relativeTime } from '../utils/format';
+import { formatDistance, formatMoment, formatNumber, relativeTime } from '../utils/format';
 import { distanceMeters } from '../utils/geo';
 import { theme } from '../theme';
 
@@ -23,13 +23,13 @@ const answers = { ongoing: 'Masih terjadi', cleared: 'Sudah selesai' };
  */
 function ConfirmBox({ incident, signedIn, weight, onConfirm, action, navigation, distance, radius, onRefreshLocation, locating, locateMessage }) {
   const question = `Masih ada ${incident.typeLabel.toLowerCase()} di sini?`;
-  let note = 'Jawaban Anda ikut menentukan status kejadian ini.';
+  let note = weight != null ? `Jawaban Anda dihitung dengan bobot ${formatNumber(weight)}.` : 'Jawaban Anda ikut menentukan status kejadian ini.';
   const far = distance != null && radius != null && distance > radius;
   if (!incident.active) note = 'Kejadian ini sudah tidak aktif, jadi tidak bisa dikonfirmasi.';
   else if (incident.canConfirm === false) note = 'Anda ikut melaporkan kejadian ini, jadi tidak bisa mengonfirmasinya.';
   else if (signedIn && far) note = `Anda sekitar ${formatDistance(distance)} dari kejadian. Konfirmasi hanya bisa dikirim dari dalam ${formatDistance(radius)}.`;
   else if (incident.myConfirmation) note = `Jawaban Anda: ${answers[incident.myConfirmation].toLowerCase()}. Anda bisa mengubahnya.`;
-  else if (radius != null) note = `Hanya bisa dijawab dari dalam ${formatDistance(radius)}.`;
+  else if (radius != null) note = `${note} Hanya bisa dijawab dari dalam ${formatDistance(radius)}.`;
   const disabled = !incident.active || incident.canConfirm === false;
   return <Card style={{ gap: 12, backgroundColor: theme.colors.warningSoft, borderColor: '#F3DFAF' }}>
     <View style={[layout.row, { alignItems: 'flex-start' }]}>
@@ -105,8 +105,8 @@ export default function IncidentDetailScreen({ route, navigation }) {
           <Card style={{ gap: 2, paddingVertical: 6 }}>
             <InfoRow label="Keparahan" value={item.severityLabel} />
             <InfoRow label="Berlaku hingga" value={item.active && item.expiresAt ? formatMoment(item.expiresAt) : item.statusLabel} />
-            <InfoRow label="Warga bilang masih terjadi" value={`${item.ongoingAccounts} orang`} />
-            <InfoRow label="Warga bilang sudah selesai" value={`${item.clearedAccounts} orang`} last />
+            <InfoRow label="Masih terjadi" value={`${item.ongoingAccounts} warga, bobot ${formatNumber(item.ongoingWeight)}`} />
+            <InfoRow label="Sudah selesai" value={`${item.clearedAccounts} warga, bobot ${formatNumber(item.clearedWeight)}`} last />
           </Card>
           <SectionHeading right={<AppText variant="tiny" color={theme.colors.muted}>{item.reports.length} laporan</AppText>}>Laporan warga</SectionHeading>
           <IncidentReports reports={item.reports} />
