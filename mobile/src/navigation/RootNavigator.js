@@ -55,8 +55,6 @@ export default function RootNavigator() {
           <Stack.Screen name="RekomendasiRute" component={RouteRecommendationScreen} />
           <Stack.Screen name="DetailKejadian" component={IncidentDetailScreen} />
           <Stack.Screen name="PilihLokasi" component={MapScreen} options={{ presentation: 'modal', gestureEnabled: true }} />
-          <Stack.Screen name="Login" component={LoginScreen} />
-          <Stack.Screen name="Registrasi" component={RegisterScreen} />
           <Stack.Screen name="SertifikasiPelapor" component={CertificationScreen} />
           <Stack.Screen name="TautkanTrainTracker" component={TrainTrackerLinkScreen} />
           <Stack.Screen name="DetailJadwalLari" component={RunScheduleScreen} />
@@ -66,10 +64,14 @@ export default function RootNavigator() {
           <Stack.Screen name="ModerasiKejadian" component={IncidentModerationScreen} />
           <Stack.Screen name="KelolaApiKey" component={ApiKeysScreen} />
           <Stack.Screen name="GantiPassword" component={ChangePasswordScreen} />
-        </> : <>
+        </> : null}
+        {/* Login dan Registrasi ada di kedua kondisi. Tanpa navigationKey yang berganti, React Navigation
+            mempertahankan route Login saat gerbang terbuka, sehingga pengguna tertahan di Login setelah
+            berhasil masuk. Kunci baru membuang route itu dan stack mulai dari layar pertama (MainTabs). */}
+        <Stack.Group navigationKey={inApp ? 'app' : 'auth'}>
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Registrasi" component={RegisterScreen} />
-        </>}
+        </Stack.Group>
       </Stack.Navigator>
     </NavigationContainer>
   );
