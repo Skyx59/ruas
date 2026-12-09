@@ -5,6 +5,7 @@ import { IncidentCard } from '../components/incidents';
 import { useAppContext } from '../hooks/useAppContext';
 import { useResource } from '../hooks/useResource';
 import { ruas } from '../services';
+import { modeLabels, preferenceLabels } from '../services/ruasAdapter';
 import { describeWeather, formatDistance, formatDuration, formatTime } from '../utils/format';
 import { theme } from '../theme';
 
@@ -78,22 +79,33 @@ function WeatherCard({ location, weather }) {
 }
 
 function ActiveRouteCard({ route, onOpen }) {
-  return <Pressable accessibilityRole="button" onPress={onOpen}><Card>
+  const warning = route.riskTone !== 'success';
+  return <Pressable accessibilityRole="button" onPress={onOpen}><Card style={{ gap: 12 }}>
+    <View style={layout.between}>
+      <AppText variant="tiny" color={theme.colors.muted}>{[modeLabels[route.travelMode], route.preference && preferenceLabels[route.preference]?.toLowerCase()].filter(Boolean).join(', ')}</AppText>
+      <Badge tone={route.riskTone}>Risiko {route.riskLevel.toLowerCase()}</Badge>
+    </View>
     <View style={[layout.row, { alignItems: 'stretch' }]}>
-      <View style={{ alignItems: 'center', paddingVertical: 4 }}>
+      <View style={{ alignItems: 'center', paddingVertical: 5 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary }} />
         <View style={{ width: 2, flex: 1, backgroundColor: theme.colors.border, marginVertical: 3 }} />
         <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: theme.colors.primary }} />
       </View>
       <View style={[layout.flex, { gap: 12 }]}>
-        <View style={layout.between}><AppText variant="heading" numberOfLines={1} style={layout.flex}>{route.trip.origin.label}</AppText><Badge tone={route.riskTone}>Risiko {route.riskLevel.toLowerCase()}</Badge></View>
+        <AppText variant="heading" numberOfLines={1}>{route.trip.origin.label}</AppText>
         <AppText variant="heading" numberOfLines={1}>{route.trip.destination.label}</AppText>
       </View>
     </View>
     <View style={layout.divider} />
-    <View style={layout.between}>
-      <View style={layout.row}><Icon name="clock" size={15} color={theme.colors.muted} /><AppText variant="caption">{formatDuration(route.etaSeconds)}, {formatDistance(route.distanceMeters)}</AppText></View>
-      {route.reasons[0] && <View style={[layout.row, layout.flex, { justifyContent: 'flex-end', gap: 5 }]}><Icon name="shield" size={14} color={theme.colors.success} /><AppText variant="tiny" color={theme.colors.success} numberOfLines={1} style={{ flexShrink: 1 }}>{route.reasons[0]}</AppText></View>}
+    <View style={{ gap: 6 }}>
+      {route.reasons[0] && <View style={[layout.row, { alignItems: 'flex-start', gap: 6 }]}>
+        <Icon name={warning ? 'alert-triangle' : 'check-circle'} size={14} color={warning ? theme.colors.warningText : theme.colors.success} style={{ marginTop: 2 }} />
+        <AppText variant="caption" color={warning ? theme.colors.warningText : theme.colors.success} style={layout.flex}>{route.reasons[0]}</AppText>
+      </View>}
+      <View style={[layout.row, { gap: 6 }]}>
+        <Icon name="clock" size={14} color={theme.colors.muted} />
+        <AppText variant="caption">{formatDuration(route.etaSeconds)}, {formatDistance(route.distanceMeters)}</AppText>
+      </View>
     </View>
   </Card></Pressable>;
 }

@@ -159,7 +159,9 @@ export default function RouteRecommendationScreen({ navigation }) {
     if (firstTrip.current) { firstTrip.current = false; return; }
     setDepartAt(null);
   }, [tripKey]);
-  useEffect(() => () => setDepartAt(null), [setDepartAt]);
+  // Pilihan halaman ini tidak dibawa ke pencarian berikutnya: saat halaman ditutup, kembali ke
+  // Kendaraan, Seimbang, dan berangkat sekarang. Rute tersimpan mengisi pilihannya sendiri saat dibuka.
+  useEffect(() => () => { setDepartAt(null); setTravelMode('driving'); setPreference('balanced'); }, [setDepartAt, setTravelMode, setPreference]);
 
   function changeDepart(value) { setDepartAt(value); }
   // Ikon simpan berlaku seperti bookmark: ketuk untuk menyimpan, ketuk lagi untuk menghapus dari Rute Saya.
@@ -170,7 +172,7 @@ export default function RouteRecommendationScreen({ navigation }) {
       : ruas.saveRoute({ name: savedName(trip), origin: trip.origin, destination: trip.destination, mode: travelMode, preference })), () => savedRoutes.reload());
   }
   function start() {
-    setActiveRoute({ ...selected, trip, travelMode });
+    setActiveRoute({ ...selected, trip, travelMode, preference });
     navigation.popTo('MainTabs', { screen: 'Home' });
   }
 

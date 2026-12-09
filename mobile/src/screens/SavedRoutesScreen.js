@@ -20,9 +20,9 @@ function SavedRouteCard({ route, alert, onCheck, onDelete }) {
     </View>
     {alert?.reasons[0] && <AppText variant="tiny" color={theme.colors.muted}>{alert.reasons[0]}</AppText>}
     <View style={layout.divider} />
-    <View style={layout.between}>
-      <Button title="Hapus" small variant="danger" icon="trash-2" onPress={onDelete} />
-      <Button title="Cek rute" small variant="ghost" icon="navigation" onPress={onCheck} />
+    <View style={[layout.row, { justifyContent: 'flex-end', gap: 8 }]}>
+      <Button title="Cek rute" small onPress={onCheck} />
+      <Button title="Hapus" small variant="dangerFilled" onPress={onDelete} />
     </View>
   </Card>;
 }

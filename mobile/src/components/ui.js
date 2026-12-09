@@ -92,9 +92,10 @@ export function Button({ title, onPress, variant = 'primary', busy = false, disa
   const outline = variant === 'outline';
   const danger = variant === 'danger';
   const ghost = variant === 'ghost';
+  const dangerFilled = variant === 'dangerFilled';
   const color = outline || ghost ? theme.colors.primary : danger ? theme.colors.danger : theme.colors.surface;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || title} accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress}
-    style={({ pressed }) => [styles.button, outline && styles.buttonOutline, danger && styles.buttonDanger, ghost && styles.buttonGhost, small && styles.buttonSmall, (disabled || busy) && { opacity: 0.55 }, pressed && { opacity: 0.8 }, style]}>
+    style={({ pressed }) => [styles.button, outline && styles.buttonOutline, danger && styles.buttonDanger, ghost && styles.buttonGhost, dangerFilled && styles.buttonDangerFilled, small && styles.buttonSmall, (disabled || busy) && { opacity: 0.55 }, pressed && { opacity: 0.8 }, style]}>
     {busy ? <ActivityIndicator size="small" color={color} /> : icon ? <Icon name={icon} size={small ? 15 : 18} color={color} /> : null}
     <AppText variant={small ? 'tinyStrong' : 'button'} color={color}>{busy ? 'Memproses…' : title}</AppText>
   </Pressable>;
@@ -289,6 +290,7 @@ const styles = StyleSheet.create({
   buttonOutline: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
   buttonDanger: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.danger },
   buttonGhost: { backgroundColor: theme.colors.soft },
+  buttonDangerFilled: { backgroundColor: theme.colors.danger },
   buttonSmall: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, alignSelf: 'flex-start' },
   fieldGroup: { gap: 8 },
   inputRow: { minHeight: 50, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },

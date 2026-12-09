@@ -1,10 +1,13 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onSessionExpired, ruas, trainTracker } from '../services';
 import { getDeviceLocation } from '../services/deviceLocation';
 
 export const AppContext = createContext(null);
 
 const emptyPoint = () => ({ label: '', coordinate: null });
+const ACTIVE_ROUTE_KEY = 'ruas.activeRoute.v1';
+const ACTIVE_ROUTE_MAX_AGE_MS = 12 * 3600_000; // nilai awal usulan: rute aktif lama tidak dipulihkan
 
 /**
  * State bersama antarlayar: sesi RUAS, profil, status tautan TrainTracker, perjalanan yang sedang
@@ -23,7 +26,7 @@ export function AppProvider({ children }) {
   const [travelMode, setTravelMode] = useState('driving');
   const [preference, setPreference] = useState('balanced');
   const [departAt, setDepartAt] = useState(null);
-  const [activeRoute, setActiveRoute] = useState(null);
+  const [activeRoute, setActiveRouteState] = useState(null);
   const [deviceLocation, setDeviceLocation] = useState(null);
   const [locationMessage, setLocationMessage] = useState('');
   const [reportLocation, setReportLocation] = useState(null);
@@ -45,13 +48,27 @@ export function AppProvider({ children }) {
     }
   }, []);
 
+  /** Rute aktif disimpan di perangkat agar tetap ada setelah aplikasi dibuka ulang. */
+  const setActiveRoute = useCallback(route => {
+    setActiveRouteState(route);
+    (route ? AsyncStorage.setItem(ACTIVE_ROUTE_KEY, JSON.stringify({ route, savedAt: Date.now() })) : AsyncStorage.removeItem(ACTIVE_ROUTE_KEY)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.getItem(ACTIVE_ROUTE_KEY).then(raw => {
+      const stored = raw ? JSON.parse(raw) : null;
+      if (stored?.route && Date.now() - stored.savedAt < ACTIVE_ROUTE_MAX_AGE_MS) setActiveRouteState(previous => previous || stored.route);
+      else if (stored) AsyncStorage.removeItem(ACTIVE_ROUTE_KEY).catch(() => {});
+    }).catch(() => {});
+  }, []);
+
   const resetAccountState = useCallback(() => {
     sessionVersion.current += 1;
     setAccount(null);
     setProfile(null);
     setProfileError(null);
     setActiveRoute(null);
-  }, []);
+  }, [setActiveRoute]);
 
   useEffect(() => {
     let current = true;
