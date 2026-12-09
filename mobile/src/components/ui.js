@@ -5,13 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
 import { theme } from '../theme';
+import Logo from './Logo';
 
 export function Icon({ name, size = 20, color = theme.colors.primary, style }) {
   return <Feather name={name} size={size} color={color} style={style} />;
 }
 
 export function AppText({ children, variant = 'body', color, style, ...props }) {
-  return <Text {...props} style={[styles.text, textVariants[variant], color && { color }, style]}>{children}</Text>;
+  // Ukuran huruf khusus tanpa lineHeight akan mewarisi lineHeight varian yang lebih kecil,
+  // sehingga huruf terpotong atas-bawah. Tinggi baris disesuaikan otomatis.
+  const override = StyleSheet.flatten(style) || {};
+  const fit = override.fontSize && !override.lineHeight ? { lineHeight: Math.round(override.fontSize * 1.3) } : null;
+  return <Text {...props} style={[styles.text, textVariants[variant], color && { color }, style, fit]}>{children}</Text>;
 }
 
 export function Screen({ children, contentStyle, scroll = true, footer, refreshControl }) {
@@ -33,7 +38,7 @@ export function Header({ title, subtitle, navigation, trailing, brand = false })
   return <View style={styles.header}>
     {navigation && <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={() => navigation.goBack()} hitSlop={8} style={styles.backButton}><Icon name="chevron-left" size={22} color={theme.colors.dark} /></Pressable>}
     <View style={[styles.flex, { gap: 3 }]}>
-      {brand && <View style={styles.row}><Icon name="git-merge" size={14} /><AppText variant="tinyStrong" color={theme.colors.primary} style={{ letterSpacing: 1 }}>RUAS</AppText></View>}
+      {brand && <View style={styles.row}><Logo size={16} /><AppText variant="tinyStrong" color={theme.colors.primary} style={{ letterSpacing: 1 }}>RUAS</AppText></View>}
       <AppText variant={navigation ? 'heading' : 'title'} color={theme.colors.dark} style={navigation && { fontSize: 19, lineHeight: 25, fontFamily: theme.fonts.bold }}>{title}</AppText>
       {subtitle ? <AppText variant="caption" color={theme.colors.muted}>{subtitle}</AppText> : null}
     </View>
@@ -104,7 +109,11 @@ export function Chips({ options, value, onChange, tone = 'primary', scroll = fal
       <AppText variant="tinyStrong" color={selected ? palette[1] : theme.colors.text}>{label}</AppText>
     </Pressable>;
   });
-  return scroll ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{items}</ScrollView> : <View style={styles.chips}>{items}</View>;
+  // ScrollView horizontal ikut membesar mengisi ruang di dalam kolom flex (misalnya layar Peta),
+  // sehingga chip meregang ke bawah. flexGrow 0 menjaga tingginya setinggi chip.
+  return scroll
+    ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={[styles.chips, styles.chipScrollContent]}>{items}</ScrollView>
+    : <View style={styles.chips}>{items}</View>;
 }
 
 /** Kontrol tersegmentasi (Kendaraan / Jalan kaki). */
@@ -227,6 +236,8 @@ const styles = StyleSheet.create({
   inputRow: { minHeight: 50, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   input: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 12, color: theme.colors.text, fontSize: 13, fontFamily: theme.fonts.regular, outlineStyle: 'none' },
   chips: { flexDirection: 'row', gap: 8 },
+  chipScroll: { flexGrow: 0, flexShrink: 0 },
+  chipScrollContent: { alignItems: 'center', paddingRight: 16 },
   chip: { minHeight: 38, borderRadius: 19, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   segmented: { flexDirection: 'row', flex: 1, padding: 4, borderRadius: 13, backgroundColor: theme.colors.soft },
   segment: { flex: 1, minHeight: 38, borderRadius: 10, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },

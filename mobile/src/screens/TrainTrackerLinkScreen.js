@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Button, Card, Feedback, Field, Header, Icon, Notice, Screen, layout } from '../components/ui';
+import Logo from '../components/Logo';
 import { PartnerBanner, ResourceView, LoadingState } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
@@ -18,7 +19,7 @@ const reads = [
 function LinkGraphic() {
   return <Card style={{ alignItems: 'center', gap: 12, paddingVertical: 18 }}>
     <View style={[layout.row, { gap: 14 }]}>
-      <View style={{ alignItems: 'center', gap: 6 }}><View style={{ width: 58, height: 58, borderRadius: 16, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}><Icon name="git-merge" size={26} color={theme.colors.surface} /></View><AppText variant="tinyStrong">RUAS</AppText></View>
+      <View style={{ alignItems: 'center', gap: 6 }}><Logo size={58} /><AppText variant="tinyStrong">RUAS</AppText></View>
       <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.colors.soft, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}><Icon name="link" size={16} /></View>
       <View style={{ alignItems: 'center', gap: 6 }}><View style={{ width: 58, height: 58, borderRadius: 16, backgroundColor: theme.colors.dark, alignItems: 'center', justifyContent: 'center' }}><Icon name="activity" size={26} color={theme.colors.surface} /></View><AppText variant="tinyStrong">TrainTracker</AppText></View>
     </View>

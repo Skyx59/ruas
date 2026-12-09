@@ -12,6 +12,8 @@ const emptyPoint = () => ({ label: '', coordinate: null });
  */
 export function AppProvider({ children }) {
   const [authState, setAuthState] = useState('restoring');
+  // Tamu: memakai fitur publik (peta, cuaca, rute) tanpa akun, dipilih dari layar Login.
+  const [guest, setGuest] = useState(false);
   const [account, setAccount] = useState(null);
   const [profile, setProfile] = useState(null);
   const [profileError, setProfileError] = useState(null);
@@ -98,6 +100,7 @@ export function AppProvider({ children }) {
     resetAccountState();
     setAccount(signedIn);
     setAuthState('signedIn');
+    setGuest(false);
     setSessionNotice('');
     refreshProfile().catch(() => {});
     return signedIn;
@@ -108,6 +111,7 @@ export function AppProvider({ children }) {
     resetAccountState();
     setAccount(signedIn);
     setAuthState('signedIn');
+    setGuest(false);
     setSessionNotice('');
     refreshProfile().catch(() => {});
     return signedIn;
@@ -118,6 +122,7 @@ export function AppProvider({ children }) {
       await ruas.logout();
     } finally {
       resetAccountState();
+      setGuest(false);
       setAuthState('signedOut');
     }
   }
@@ -169,6 +174,7 @@ export function AppProvider({ children }) {
       signedIn: authState === 'signedIn' && Boolean(account), isAdmin: account?.role === 'ADMIN',
       plan: profile?.plan?.code || 'gratis',
       login, register, logout, updateDisplayName, changePassword,
+      guest, continueAsGuest: () => setGuest(true),
       trainTrackerLinked, linkTrainTracker, unlinkTrainTracker,
       trip, updateTrip, swapTrip, applySavedRoute,
       travelMode, setTravelMode, preference, setPreference, departAt, setDepartAt,

@@ -20,6 +20,7 @@ import IncidentModerationScreen from '../screens/IncidentModerationScreen';
 import ApiKeysScreen from '../screens/ApiKeysScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import BottomTabBar from './BottomTabBar';
+import { useAppContext } from '../hooks/useAppContext';
 import { theme } from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -37,25 +38,38 @@ function MainTabs() {
   );
 }
 
+/**
+ * Gerbang autentikasi: tanpa sesi dan bukan tamu, aplikasi dibuka di layar Login. Setelah masuk
+ * (atau memilih lanjut tanpa akun) navigator berganti ke tab utama. Logout dan sesi kedaluwarsa
+ * mengembalikan pengguna ke Login.
+ */
 export default function RootNavigator() {
+  const { authState, signedIn, guest } = useAppContext();
+  if (authState === 'restoring') return null; // tertutup animasi pembuka
+  const inApp = signedIn || guest;
   return (
     <NavigationContainer theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: theme.colors.primary, background: theme.colors.background, card: theme.colors.surface, text: theme.colors.text, border: theme.colors.border } }}>
-      <Stack.Navigator initialRouteName="MainTabs" screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen name="RekomendasiRute" component={RouteRecommendationScreen} />
-        <Stack.Screen name="DetailKejadian" component={IncidentDetailScreen} />
-        <Stack.Screen name="PilihLokasi" component={MapScreen} options={{ presentation: 'modal', gestureEnabled: true }} />
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Registrasi" component={RegisterScreen} />
-        <Stack.Screen name="SertifikasiPelapor" component={CertificationScreen} />
-        <Stack.Screen name="TautkanTrainTracker" component={TrainTrackerLinkScreen} />
-        <Stack.Screen name="DetailJadwalLari" component={RunScheduleScreen} />
-        <Stack.Screen name="PaketPlus" component={PlansScreen} />
-        <Stack.Screen name="PembayaranQris" component={PaymentScreen} />
-        <Stack.Screen name="AntreanModerasi" component={ModerationQueueScreen} />
-        <Stack.Screen name="ModerasiKejadian" component={IncidentModerationScreen} />
-        <Stack.Screen name="KelolaApiKey" component={ApiKeysScreen} />
-        <Stack.Screen name="GantiPassword" component={ChangePasswordScreen} />
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+        {inApp ? <>
+          <Stack.Screen name="MainTabs" component={MainTabs} />
+          <Stack.Screen name="RekomendasiRute" component={RouteRecommendationScreen} />
+          <Stack.Screen name="DetailKejadian" component={IncidentDetailScreen} />
+          <Stack.Screen name="PilihLokasi" component={MapScreen} options={{ presentation: 'modal', gestureEnabled: true }} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="Registrasi" component={RegisterScreen} />
+          <Stack.Screen name="SertifikasiPelapor" component={CertificationScreen} />
+          <Stack.Screen name="TautkanTrainTracker" component={TrainTrackerLinkScreen} />
+          <Stack.Screen name="DetailJadwalLari" component={RunScheduleScreen} />
+          <Stack.Screen name="PaketPlus" component={PlansScreen} />
+          <Stack.Screen name="PembayaranQris" component={PaymentScreen} />
+          <Stack.Screen name="AntreanModerasi" component={ModerationQueueScreen} />
+          <Stack.Screen name="ModerasiKejadian" component={IncidentModerationScreen} />
+          <Stack.Screen name="KelolaApiKey" component={ApiKeysScreen} />
+          <Stack.Screen name="GantiPassword" component={ChangePasswordScreen} />
+        </> : <>
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="Registrasi" component={RegisterScreen} />
+        </>}
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Button, Feedback, Field, Header, Icon, Notice, Screen, TextLink, layout } from '../components/ui';
+import { AppText, Button, Feedback, Field, Header, Notice, Screen, TextLink, layout } from '../components/ui';
+import Logo from '../components/Logo';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { validateCredentials } from '../utils/validation';
 import { theme } from '../theme';
 
 export function BrandMark() {
-  return <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}><Icon name="git-merge" size={24} color={theme.colors.surface} /></View>;
+  return <Logo size={52} />;
 }
 
 export default function LoginScreen({ navigation, route }) {
-  const { login, sessionNotice } = useAppContext();
+  const { login, sessionNotice, guest, continueAsGuest } = useAppContext();
+  // Sebagai layar awal (tanpa sesi) Login tidak punya tombol kembali; dari mode tamu ia dibuka di atas tab.
+  const fromGuest = guest && navigation.canGoBack();
   const [email, setEmail] = useState(route.params?.email || '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
@@ -22,15 +25,18 @@ export default function LoginScreen({ navigation, route }) {
     const next = validateCredentials(values);
     setErrors(next);
     if (Object.keys(next).length) return;
+    // Tanpa sesi, gerbang di RootNavigator otomatis berganti ke tab utama setelah login berhasil.
     action.run(() => login(values), () => {
       setPassword('');
-      if (navigation.canGoBack()) navigation.goBack();
-      else navigation.navigate('MainTabs', { screen: 'Profil' });
+      if (fromGuest) navigation.popTo('MainTabs', { screen: 'Profil' });
     });
   }
 
-  return <Screen footer={<View style={[layout.row, { justifyContent: 'center', paddingVertical: 8 }]}><AppText variant="caption" color={theme.colors.muted}>Belum punya akun?</AppText><TextLink onPress={() => navigation.replace('Registrasi')}>Daftar</TextLink></View>}>
-    <Header navigation={navigation} title="" />
+  return <Screen footer={<View style={{ gap: 10, paddingVertical: 4 }}>
+    <View style={[layout.row, { justifyContent: 'center' }]}><AppText variant="caption" color={theme.colors.muted}>Belum punya akun?</AppText><TextLink onPress={() => navigation.navigate('Registrasi')}>Daftar</TextLink></View>
+    {!guest && <TextLink color={theme.colors.muted} style={{ alignSelf: 'center' }} onPress={continueAsGuest}>Lanjut tanpa akun</TextLink>}
+  </View>}>
+    {fromGuest ? <Header navigation={navigation} title="" /> : <View style={{ height: 12 }} />}
     <BrandMark />
     <View style={{ gap: 6 }}>
       <AppText variant="title">Masuk ke RUAS</AppText>
