@@ -42,12 +42,12 @@ export function EmptyState({ icon = 'inbox', title, detail, action, onAction }) 
 export function PartnerBanner({ title, detail, onRetry }) {
   const entrance = useEntrance(12);
   return <Animated.View accessibilityRole="alert" style={[{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 13, backgroundColor: theme.colors.warningSoft, alignItems: 'flex-start' }, entrance]}>
-    <Icon name="wifi-off" size={18} color={theme.colors.warning} style={{ marginTop: 1 }} />
+    <Icon name="wifi-off" size={18} color={theme.colors.warningText} style={{ marginTop: 1 }} />
     <View style={layout.flex}>
-      <AppText variant="label" color={theme.colors.warning}>{title}</AppText>
-      {detail && <AppText variant="tiny" color={theme.colors.warning}>{detail}</AppText>}
+      <AppText variant="label" color={theme.colors.warningText}>{title}</AppText>
+      {detail && <AppText variant="tiny" color={theme.colors.warningText}>{detail}</AppText>}
     </View>
-    {onRetry && <TextLink onPress={onRetry} color={theme.colors.warning}>Coba lagi</TextLink>}
+    {onRetry && <TextLink onPress={onRetry} color={theme.colors.warningText}>Coba lagi</TextLink>}
   </Animated.View>;
 }
 

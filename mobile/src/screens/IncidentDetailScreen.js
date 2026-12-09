@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText, Badge, Button, Card, Feedback, GradientCard, Header, Icon, InfoRow, Screen, SectionHeading, layout } from '../components/ui';
 import { ErrorState, LoadingState } from '../components/states';
 import LiveMap from '../components/LiveMap';
@@ -74,7 +74,7 @@ export default function IncidentDetailScreen({ route, navigation }) {
       : incident.status === 'error' && !item ? <ErrorState error={incident.error} title="Kejadian belum bisa dimuat" onRetry={incident.reload} />
         : item && <>
           <GradientCard style={{ gap: 8, paddingRight: 64 }}>
-            <View style={[layout.row, { gap: 8 }]}><Badge tone="light">{item.typeLabel}</Badge><Badge tone={['muted', 'primary', 'primarySolid'].includes(item.statusTone) ? 'light' : item.statusTone} icon={item.statusIcon}>{item.statusLabel}</Badge></View>
+            <View style={[layout.row, { gap: 8 }]}><Badge tone="light">{item.typeLabel}</Badge><Badge tone={item.statusTone} style={item.statusTone === 'primarySolid' && styles.solidOnGradient}>{item.statusLabel}</Badge></View>
             <AppText variant="heading" color={theme.colors.surface} style={{ fontSize: 19, lineHeight: 25, fontFamily: theme.fonts.bold }}>{item.locationLabel || 'Lokasi kejadian'}</AppText>
             <AppText variant="tiny" color="#DDE4FF">{item.reportCount} laporan · terakhir {relativeTime(item.lastActivityAt)}</AppText>
             <View style={{ position: 'absolute', right: 16, top: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}><Icon name="alert-triangle" size={20} color={theme.colors.yellow} /></View>
@@ -97,3 +97,9 @@ export default function IncidentDetailScreen({ route, navigation }) {
         </>}
   </Screen>;
 }
+
+// Status di kartu gradien memakai warna yang sama seperti di layar lain. Terverifikasi (biru pekat)
+// diberi garis putih tipis agar tidak tenggelam di atas biru tua.
+const styles = StyleSheet.create({
+  solidOnGradient: { borderWidth: 1.2, borderColor: 'rgba(255,255,255,0.85)' },
+});

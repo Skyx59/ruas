@@ -33,7 +33,7 @@ function ReportHistory({ navigation }) {
   if (!reports.data?.length) return <AppText variant="caption" color={theme.colors.muted}>Belum ada laporan.</AppText>;
   return <View style={layout.group}>{reports.data.map(report => <Pressable key={report.id} accessibilityRole="button" disabled={!report.incidentId} onPress={() => navigation.navigate('DetailKejadian', { incidentId: report.incidentId })}>
     <Card style={{ gap: 6, padding: 12 }}>
-      <View style={layout.between}><AppText variant="label">{report.typeLabel} · {report.severityLabel}</AppText>{report.incidentStatusLabel ? <Badge tone={report.incidentStatusTone} icon={report.incidentStatusIcon}>{report.incidentStatusLabel}</Badge> : <Badge tone="muted">Tanpa kejadian</Badge>}</View>
+      <View style={layout.between}><AppText variant="label">{report.typeLabel} · {report.severityLabel}</AppText>{report.incidentStatusLabel ? <Badge tone={report.incidentStatusTone}>{report.incidentStatusLabel}</Badge> : <Badge tone="muted">Tanpa kejadian</Badge>}</View>
       <AppText variant="tiny" color={theme.colors.muted} numberOfLines={2}>{report.locationLabel ? `${report.locationLabel} · ` : ''}{relativeTime(report.createdAt)}</AppText>
     </Card>
   </Pressable>)}</View>;

@@ -15,12 +15,13 @@ export const severityLevels = [
 ];
 export const incidentStatus = {
   // Warna menandai kepastian dan masih-tidaknya bahaya. Hijau tidak dipakai: di RUAS hijau berarti aman.
+  // Selesai (abu) dan Kedaluwarsa (abu kecokelatan) sama-sama tidak aktif, tetapi dibedakan warnanya.
   unconfirmed: { label: 'Belum terkonfirmasi', tone: 'neutral' },
   confirmed: { label: 'Terkonfirmasi', tone: 'primary' },
-  verified: { label: 'Terverifikasi', tone: 'primarySolid', icon: 'check' },
+  verified: { label: 'Terverifikasi', tone: 'primarySolid' },
   disputed: { label: 'Diperdebatkan', tone: 'warning' },
-  resolved: { label: 'Selesai', tone: 'muted', icon: 'check' },
-  expired: { label: 'Kedaluwarsa', tone: 'muted', icon: 'clock' },
+  resolved: { label: 'Selesai', tone: 'muted' },
+  expired: { label: 'Kedaluwarsa', tone: 'aged' },
 };
 export const ACTIVE_STATUSES = ['unconfirmed', 'confirmed', 'verified', 'disputed'];
 export const tierLabels = { baru: 'Baru', tersertifikasi: 'Tersertifikasi', terpercaya: 'Terpercaya' };
@@ -115,7 +116,6 @@ export function incidentFrom(item) {
     status: item.status,
     statusLabel: incidentStatus[item.status]?.label || item.status,
     statusTone: incidentStatus[item.status]?.tone || 'primary',
-    statusIcon: incidentStatus[item.status]?.icon || null,
     active: ACTIVE_STATUSES.includes(item.status),
     reportCount: item.report_count,
     ongoingWeight: item.ongoing_weight,
@@ -170,7 +170,6 @@ export function reportFrom(report) {
     incidentStatus: report.incident_status || null,
     incidentStatusLabel: incidentStatus[report.incident_status]?.label || null,
     incidentStatusTone: incidentStatus[report.incident_status]?.tone || 'muted',
-    incidentStatusIcon: incidentStatus[report.incident_status]?.icon || null,
   };
 }
 
