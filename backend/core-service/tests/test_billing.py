@@ -295,3 +295,9 @@ def test_revoked_key_has_no_usage(developer):
     developer.request("DELETE", f"/api/admin/api-keys/{developer.key['id']}", json={"reason": "Kunci dicabut"},
                       headers=developer.admin)
     assert developer.get("/api/developer/usage", headers={"X-API-Key": developer.key["api_key"]}).status_code == 401
+
+
+def test_admin_accounts_cannot_subscribe(billing, make_user, authenticate):
+    make_user("mod.admin", Role.ADMIN)
+    response = checkout(billing, authenticate(billing, "mod.admin"))
+    assert response.status_code == 403 and "moderation only" in response.json()["error"]["message"]

@@ -7,7 +7,7 @@ import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
 import { ruas } from '../services';
-import { planLabels, tierLabels } from '../services/ruasAdapter';
+import { planLabels, tierLabels, tierTones } from '../services/ruasAdapter';
 import { formatDate, formatNumber, initials, relativeTime } from '../utils/format';
 import { validateDisplayName } from '../utils/validation';
 import { theme } from '../theme';
@@ -33,7 +33,7 @@ function ReportHistory({ navigation }) {
   if (!reports.data?.length) return <AppText variant="caption" color={theme.colors.muted}>Belum ada laporan.</AppText>;
   return <View style={layout.group}>{reports.data.map(report => <Pressable key={report.id} accessibilityRole="button" disabled={!report.incidentId} onPress={() => navigation.navigate('DetailKejadian', { incidentId: report.incidentId })}>
     <Card style={{ gap: 6, padding: 12 }}>
-      <View style={layout.between}><AppText variant="label">{report.typeLabel} · {report.severityLabel}</AppText>{report.incidentStatusLabel ? <Badge tone={report.incidentStatusTone}>{report.incidentStatusLabel}</Badge> : <Badge tone="muted">Tanpa kejadian</Badge>}</View>
+      <View style={layout.between}><AppText variant="label">{report.typeLabel} · {report.severityLabel}</AppText>{report.incidentStatusLabel ? <Badge tone={report.incidentStatusTone} icon={report.incidentStatusIcon}>{report.incidentStatusLabel}</Badge> : <Badge tone="muted">Tanpa kejadian</Badge>}</View>
       <AppText variant="tiny" color={theme.colors.muted} numberOfLines={2}>{report.locationLabel ? `${report.locationLabel} · ` : ''}{relativeTime(report.createdAt)}</AppText>
     </Card>
   </Pressable>)}</View>;
@@ -60,7 +60,8 @@ export default function ProfileScreen({ navigation }) {
   const { signedIn, account, profile, profileError, refreshProfile, isAdmin, logout, updateDisplayName } = useAppContext();
   const [panel, setPanel] = useState(null);
   const action = useAction();
-  const credibility = useResource(() => ruas.credibility(), [signedIn, profile?.tier], { enabled: signedIn });
+  // ADMIN hanya memoderasi: tanpa kredibilitas pelapor, statistik laporan, riwayat, dan Plus.
+  const credibility = useResource(() => ruas.credibility(), [signedIn, isAdmin, profile?.tier], { enabled: signedIn && !isAdmin });
   const queue = useResource(() => ruas.disputedIncidents(), [signedIn, isAdmin], { enabled: signedIn && isAdmin });
   const toggle = next => setPanel(previous => (previous === next ? null : next));
 
@@ -93,8 +94,8 @@ export default function ProfileScreen({ navigation }) {
           <AppText variant="tiny" color="#DDE4FF" numberOfLines={1}>{account.email}</AppText>
           <View style={[layout.row, { gap: 6, flexWrap: 'wrap' }]}>
             {isAdmin && <Badge tone="light">Admin</Badge>}
-            {profile && <Badge tone={profile.tier === 'baru' ? 'light' : 'success'}>{tierLabels[profile.tier]}</Badge>}
-            {profile && <Badge tone={profile.plan.code === 'plus' ? 'plus' : 'muted'}>{planLabels[profile.plan.code]}</Badge>}
+            {profile && !isAdmin && <Badge tone={profile.tier === 'baru' ? 'light' : tierTones[profile.tier]}>{tierLabels[profile.tier]}</Badge>}
+            {profile && !isAdmin && <Badge tone={profile.plan.code === 'plus' ? 'plus' : 'muted'}>{planLabels[profile.plan.code]}</Badge>}
           </View>
         </View>
       </View>
@@ -105,21 +106,23 @@ export default function ProfileScreen({ navigation }) {
     {!profile && !profileError && <LoadingState message="Memuat profil…" height={80} />}
     {profileError && !profile && <ErrorState compact error={profileError} title="Profil belum bisa dimuat" onRetry={() => refreshProfile().catch(() => {})} />}
 
-    <Card style={{ flexDirection: 'row', paddingVertical: 16 }}>
+    {!isAdmin && <Card style={{ flexDirection: 'row', paddingVertical: 16 }}>
       <Stat value={profile?.statistics.reports} label="Laporan" color={theme.colors.primary} />
       <View style={{ width: 1, backgroundColor: theme.colors.border }} />
       <Stat value={track?.supported} label="Terdukung" color={theme.colors.success} />
       <View style={{ width: 1, backgroundColor: theme.colors.border }} />
       <Stat value={profile?.statistics.confirmations} label="Konfirmasi" color="#DF8C1B" />
-    </Card>
+    </Card>}
 
-    <SectionHeading>Aktivitas</SectionHeading>
+    <SectionHeading>{isAdmin ? 'Moderasi' : 'Aktivitas'}</SectionHeading>
     <Card style={{ paddingVertical: 4, gap: 0 }}>
       {isAdmin && <MenuRow icon="users" tone="danger" title="Moderator" description="Antrean dan API key" onPress={() => navigation.navigate('AntreanModerasi')}
         trailing={queue.data?.length ? <Badge tone="danger">{queue.data.length} antrean</Badge> : null} />}
+      {!isAdmin && <>
       <MenuRow icon="file-text" title="Riwayat laporan" description={profile ? `${profile.statistics.reports} laporan` : 'Laporan yang pernah Anda kirim'} onPress={() => toggle('history')} />
       <MenuRow icon="award" title="Kredibilitas dan sertifikasi" description={profile ? certificationText(profile) : 'Tingkat pelapor dan sertifikasi'} onPress={() => navigation.navigate('SertifikasiPelapor')} />
       <MenuRow icon="star" title="RUAS Plus" description="Rute tersimpan dan peringatan" onPress={() => navigation.navigate('PaketPlus')} trailing={<Badge tone="plus">PLUS</Badge>} />
+      </>}
       <MenuRow icon="info" title="Tentang RUAS" description="Versi 1.0 · atribusi peta" onPress={() => toggle('about')} last />
     </Card>
     {panel === 'history' && <ReportHistory navigation={navigation} />}

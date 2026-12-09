@@ -42,7 +42,7 @@ Tanpa `PAYMENT_WEBHOOK_SECRET`, checkout dan webhook mengembalikan `503 CONTRACT
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/api/plans` | Publik | Harga, masa aktif, batas rute tersimpan, dan fitur tiap paket |
-| POST `/api/subscriptions/checkout` | Login | Body `{"plan":"plus"}`; mengembalikan `transaction_id`, `qr_payload`, nominal, dan `expires_at` |
+| POST `/api/subscriptions/checkout` | USER (ADMIN `403`, hanya memoderasi) | Body `{"plan":"plus"}`; mengembalikan `transaction_id`, `qr_payload`, nominal, dan `expires_at` |
 | GET `/api/subscriptions/me` | Login | Paket, `active_until`, dan transaksi terakhir (untuk memantau pembayaran) |
 | POST `/api/payments/webhook` | Tanda tangan HMAC | Hasil pembayaran dari penyedia |
 | GET `/api/developer/usage` | `X-API-Key` | Kuota harian, pemakaian hari ini, sisa, dan waktu reset (00.00 WIB); tidak memotong kuota |

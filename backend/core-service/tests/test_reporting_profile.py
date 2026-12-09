@@ -8,7 +8,13 @@ from src.main import create_app
 
 REPORTS = "/api/road-reports"
 PROFILE = "/api/auth/me/profile"
-SAMPLE = {"latitude": -6.89, "longitude": 107.61, "description": "Kondisi jalan uji", "incident_type": "obstacle", "severity": "low"}
+SAMPLE = {"latitude": -6.89, "longitude": 107.61, "description": "Kondisi jalan uji", "incident_type": "obstacle", "severity": "low",
+          "position": {"latitude": -6.89, "longitude": 107.61, "accuracy_meters": 10}}
+
+
+def moved(latitude):
+    """SAMPLE at another latitude, sent from there."""
+    return {**SAMPLE, "latitude": latitude, "position": {**SAMPLE["position"], "latitude": latitude}}
 
 
 @pytest.mark.parametrize(
@@ -20,7 +26,8 @@ def test_report_metadata_round_trip_and_private_owner(client, settings, incident
     created = client.post(REPORTS, json=payload)
     assert created.status_code == 201
     report = created.json()
-    assert all(report[key] == value for key, value in payload.items())
+    assert all(report[key] == value for key, value in payload.items() if key != "position")
+    assert "position" not in report  # the GPS fix is only checked, never stored or returned
     assert report["incident_id"] is not None and report["incident_status"] == "unconfirmed"
     assert "owner_id" not in report and "verification_status" not in report
     with TestClient(create_app(settings)) as restarted:
@@ -54,7 +61,7 @@ def test_private_history_and_statistics_are_scoped_to_current_user(anonymous, ma
     second = make_user("second.user")
     first_auth = authenticate(anonymous, first.username)
     second_auth = authenticate(anonymous, second.username)
-    own = [anonymous.post(REPORTS, json={**SAMPLE, "latitude": -6.80 - index / 10}, headers=first_auth).json() for index in range(2)]
+    own = [anonymous.post(REPORTS, json=moved(-6.80 - index / 10), headers=first_auth).json() for index in range(2)]
     other = anonymous.post(REPORTS, json=SAMPLE, headers=second_auth).json()
     for headers, ids in [(first_auth, {item["id"] for item in own}), (second_auth, {other["id"]})]:
         response = anonymous.get(f"{REPORTS}/mine", headers=headers, params={"owner_id": str(first.id)})
@@ -70,7 +77,7 @@ def test_private_history_and_statistics_are_scoped_to_current_user(anonymous, ma
 
 def test_history_pagination_and_empty_statistics(client):
     assert client.get(PROFILE).json()["statistics"] == {"reports": 0, "verified": 0, "confirmations": 0}
-    created = [client.post(REPORTS, json={**SAMPLE, "latitude": -6.80 - index / 10}).json() for index in range(3)]
+    created = [client.post(REPORTS, json=moved(-6.80 - index / 10)).json() for index in range(3)]
     page = client.get(f"{REPORTS}/mine", params={"limit": 1, "offset": 1})
     assert page.status_code == 200
     assert page.json()["items"][0]["id"] == created[1]["id"]

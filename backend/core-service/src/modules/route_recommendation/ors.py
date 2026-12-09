@@ -156,3 +156,15 @@ class OrsAdapter:
         payload = self._cached(f"{url}|{json.dumps(params, sort_keys=True)}",
                                lambda: self.send("GET", url, params=params, headers={"Authorization": self.api_key}))
         return parse_places(payload)
+
+    def autocomplete(self, text: str, focus: tuple[float, float] | None = None) -> list[Place]:
+        """Pelias autocomplete: built for partial text typed so far. It takes no size parameter,
+        so the result is cut to the same count as search."""
+        self._require_key()
+        params: dict = {"text": text, "boundary.country": PLACE_SEARCH_COUNTRY}
+        if focus is not None:
+            params["focus.point.lat"], params["focus.point.lon"] = focus
+        url = f"{self.geocode_url}/autocomplete"
+        payload = self._cached(f"{url}|{json.dumps(params, sort_keys=True)}",
+                               lambda: self.send("GET", url, params=params, headers={"Authorization": self.api_key}))
+        return parse_places(payload)[:PLACE_SEARCH_SIZE]

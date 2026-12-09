@@ -9,20 +9,23 @@ export const incidentTypes = [
   { value: 'obstacle', label: 'Hambatan', filter: 'Hambatan' },
 ];
 export const severityLevels = [
-  { value: 'low', label: 'Ringan', hint: 'Ringan: masih bisa dilewati dengan hati-hati.' },
-  { value: 'medium', label: 'Sedang', hint: 'Sedang: menutup sebagian lajur, kendaraan masih lewat.' },
-  { value: 'high', label: 'Berat', hint: 'Berat: jalan tidak bisa dilewati. Hambatan berat dihindari dalam rekomendasi rute.' },
+  { value: 'low', label: 'Ringan', tone: 'low', hint: 'Ringan: masih bisa dilewati dengan hati-hati.' },
+  { value: 'medium', label: 'Sedang', tone: 'medium', hint: 'Sedang: menutup sebagian lajur, kendaraan masih lewat.' },
+  { value: 'high', label: 'Berat', tone: 'high', hint: 'Berat: jalan tidak bisa dilewati. Hambatan berat dihindari dalam rekomendasi rute.' },
 ];
 export const incidentStatus = {
-  unconfirmed: { label: 'Belum terkonfirmasi', tone: 'warning' },
+  // Warna menandai kepastian dan masih-tidaknya bahaya. Hijau tidak dipakai: di RUAS hijau berarti aman.
+  unconfirmed: { label: 'Belum terkonfirmasi', tone: 'neutral' },
   confirmed: { label: 'Terkonfirmasi', tone: 'primary' },
-  verified: { label: 'Terverifikasi', tone: 'success' },
-  disputed: { label: 'Diperdebatkan', tone: 'danger' },
-  resolved: { label: 'Selesai', tone: 'muted' },
-  expired: { label: 'Kedaluwarsa', tone: 'muted' },
+  verified: { label: 'Terverifikasi', tone: 'primarySolid', icon: 'check' },
+  disputed: { label: 'Diperdebatkan', tone: 'warning' },
+  resolved: { label: 'Selesai', tone: 'muted', icon: 'check' },
+  expired: { label: 'Kedaluwarsa', tone: 'muted', icon: 'clock' },
 };
 export const ACTIVE_STATUSES = ['unconfirmed', 'confirmed', 'verified', 'disputed'];
 export const tierLabels = { baru: 'Baru', tersertifikasi: 'Tersertifikasi', terpercaya: 'Terpercaya' };
+/** Warna tingkat pelapor, sama di semua layar: Baru abu, Tersertifikasi biru, Terpercaya hijau. */
+export const tierTones = { baru: 'muted', tersertifikasi: 'primary', terpercaya: 'success' };
 export const riskTones = { Rendah: 'success', Sedang: 'warning', Tinggi: 'danger' };
 export const modeLabels = { driving: 'Kendaraan', foot: 'Jalan kaki' };
 export const preferenceLabels = { fastest: 'Tercepat', balanced: 'Seimbang', safest: 'Teraman' };
@@ -112,6 +115,7 @@ export function incidentFrom(item) {
     status: item.status,
     statusLabel: incidentStatus[item.status]?.label || item.status,
     statusTone: incidentStatus[item.status]?.tone || 'primary',
+    statusIcon: incidentStatus[item.status]?.icon || null,
     active: ACTIVE_STATUSES.includes(item.status),
     reportCount: item.report_count,
     ongoingWeight: item.ongoing_weight,
@@ -136,6 +140,7 @@ export function incidentReportFrom(report) {
     severityLabel: severityLabel(report.severity),
     description: report.description,
     hasPhoto: report.has_photo === true,
+    isMine: report.is_mine === true,
     reporter: report.reporter ? {
       id: report.reporter.id,
       displayName: report.reporter.display_name || null,
@@ -165,6 +170,7 @@ export function reportFrom(report) {
     incidentStatus: report.incident_status || null,
     incidentStatusLabel: incidentStatus[report.incident_status]?.label || null,
     incidentStatusTone: incidentStatus[report.incident_status]?.tone || 'muted',
+    incidentStatusIcon: incidentStatus[report.incident_status]?.icon || null,
   };
 }
 
@@ -297,6 +303,23 @@ export function apiClientFrom(value) {
 const point = value => ({ latitude: value.coordinate.latitude, longitude: value.coordinate.longitude, label: value.label?.trim().slice(0, 200) || null });
 
 /** Mengganti pesan umum dengan pesan khusus operasi, berdasarkan status HTTP. */
+export const ADMIN_MODERATES_ONLY = 'Akun admin khusus moderasi. Gunakan akun pengguna untuk fitur ini.';
+const isAdminRefusal = error => /moderation only/i.test(error?.serverMessage || '');
+
+/** Pesan Indonesia untuk penolakan aturan saksi (422 pada `position`). */
+function witnessMessage(error) {
+  const issue = (error?.issues || []).find(item => Array.isArray(item.field) && item.field[1] === 'position');
+  if (!issue) return 'Data yang dikirim belum valid. Periksa kembali isian Anda.';
+  if (issue.field[2] === 'accuracy_meters') return 'Akurasi GPS terlalu rendah. Pindah ke tempat terbuka lalu coba lagi.';
+  const [distance, radius] = (String(issue.message).match(/\d+/g) || []).map(Number);
+  return distance && radius
+    ? `Anda berjarak ${distance} m dari titik kejadian. Laporan dan konfirmasi hanya diterima dalam ${radius} m.`
+    : 'Anda berada terlalu jauh dari titik kejadian.';
+}
+
+const toPosition = position => ({ latitude: position.coordinate.latitude, longitude: position.coordinate.longitude, accuracy_meters: position.accuracy });
+const placeFrom = place => ({ label: place.label, coordinate: { latitude: place.latitude, longitude: place.longitude }, source: 'search' });
+
 async function explain(promise, messages) {
   try {
     return await promise;
@@ -378,25 +401,36 @@ export function createRuasApi({ client, session }) {
       return page.items.map(incidentFrom);
     },
     getIncident: async id => incidentDetailFrom(await explain(optional(`/incidents/${encodeURIComponent(id)}`), { 404: 'Kejadian tidak ditemukan atau sudah dihapus.' })),
-    async confirmIncident(id, state) {
+    async witnessRules() {
+      const rules = await client.request('/road-reports/rules');
+      if (!Number.isFinite(rules?.radius_meters)) throw invalid('aturan lokasi pelapor');
+      return { radiusMeters: rules.radius_meters, maxAccuracyMeters: rules.max_accuracy_meters, maxAgeSeconds: rules.max_age_seconds };
+    },
+    /** `position` dari getWitnessPosition: posisi GPS pengirim, hanya diperiksa server. */
+    async confirmIncident(id, state, position) {
       if (!['ongoing', 'cleared'].includes(state)) throw new Error('Pilihan konfirmasi tidak valid.');
-      return incidentFrom(await explain(authed(`/incidents/${encodeURIComponent(id)}/confirmations`, { method: 'POST', json: { state } }), {
-        403: 'Anda ikut melaporkan kejadian ini, jadi tidak bisa mengonfirmasinya.',
+      if (!isCoordinate(position?.coordinate)) throw new Error('Posisi GPS Anda diperlukan untuk mengonfirmasi.');
+      return incidentFrom(await explain(authed(`/incidents/${encodeURIComponent(id)}/confirmations`, { method: 'POST', json: { state, position: toPosition(position) } }), {
+        403: error => (isAdminRefusal(error) ? ADMIN_MODERATES_ONLY : 'Anda ikut melaporkan kejadian ini, jadi tidak bisa mengonfirmasinya.'),
+        422: witnessMessage,
         409: 'Kejadian ini sudah tidak aktif.',
         429: 'Batas konfirmasi per jam tercapai. Coba lagi nanti.',
       }));
     },
-    async createReport({ location, type, severity, description }) {
+    async createReport({ location, type, severity, description, position }) {
       if (!isCoordinate(location?.coordinate)) throw new Error('Pilih lokasi kejadian di peta.');
+      if (!isCoordinate(position?.coordinate)) throw new Error('Posisi GPS Anda diperlukan untuk melapor.');
       const created = await explain(authed('/road-reports', {
         method: 'POST',
         json: {
           latitude: location.coordinate.latitude, longitude: location.coordinate.longitude,
           location_label: location.label?.trim().slice(0, 200) || null, description: description.trim(), incident_type: type, severity,
+          position: toPosition(position),
         },
       }), {
         429: error => `Kuota laporan jam ini habis. Coba lagi ${error.retryAfter ? `dalam ${Math.ceil(error.retryAfter / 60)} menit` : 'nanti'}.`,
-        403: 'Akun Anda tidak dapat mengirim laporan saat ini.',
+        403: error => (isAdminRefusal(error) ? ADMIN_MODERATES_ONLY : 'Akun Anda tidak dapat mengirim laporan saat ini.'),
+        422: witnessMessage,
       });
       return reportFrom(created);
     },
@@ -420,7 +454,12 @@ export function createRuasApi({ client, session }) {
     // --- Route Recommendation -------------------------------------------------------------
     async searchPlaces(query, near) {
       const places = await authed('/places/search', { query: { q: query.trim(), lat: near?.latitude, lon: near?.longitude } });
-      return (places || []).map(place => ({ label: place.label, coordinate: { latitude: place.latitude, longitude: place.longitude }, source: 'search' }));
+      return (places || []).map(placeFrom);
+    },
+    /** Saran saat mengetik (minimal 3 huruf). `signal` membatalkan permintaan yang sudah usang. */
+    async autocompletePlaces(query, near, signal) {
+      const places = await authed('/places/autocomplete', { query: { q: query.trim(), lat: near?.latitude, lon: near?.longitude }, signal });
+      return (places || []).map(placeFrom);
     },
     async evaluateRoutes({ origin, destination, mode, preference, departAt }) {
       const request = { origin: point(origin), destination: point(destination), mode, preference, depart_at: departAt || null };
@@ -436,7 +475,7 @@ export function createRuasApi({ client, session }) {
     },
     async saveRoute({ name, origin, destination, mode, preference }) {
       return savedRouteFrom(await explain(authed('/saved-routes', { method: 'POST', json: { name: name.trim().slice(0, 60), origin: point(origin), destination: point(destination), mode, preference } }), {
-        403: 'Batas rute tersimpan untuk paket Anda sudah tercapai. Hapus rute lama atau gunakan RUAS Plus.',
+        403: error => (isAdminRefusal(error) ? ADMIN_MODERATES_ONLY : 'Batas rute tersimpan untuk paket Anda sudah tercapai. Hapus rute lama atau gunakan RUAS Plus.'),
       }));
     },
     deleteSavedRoute: id => authed(`/saved-routes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -454,7 +493,9 @@ export function createRuasApi({ client, session }) {
     // --- Subscription and Billing ---------------------------------------------------------
     plans: async () => ((await client.request('/plans')) || []).map(planFrom),
     subscription: async () => subscriptionFrom(await authed('/subscriptions/me')),
-    checkout: async () => checkoutFrom(await authed('/subscriptions/checkout', { method: 'POST', json: { plan: 'plus' } })),
+    checkout: async () => checkoutFrom(await explain(authed('/subscriptions/checkout', { method: 'POST', json: { plan: 'plus' } }), {
+      403: error => (isAdminRefusal(error) ? ADMIN_MODERATES_ONLY : 'Akun ini tidak dapat berlangganan Plus.'),
+    })),
 
     // --- Moderasi (ADMIN) -----------------------------------------------------------------
     disputedIncidents: async () => api.listIncidents({ statuses: ['disputed'] }),

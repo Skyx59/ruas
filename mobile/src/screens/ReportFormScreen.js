@@ -1,19 +1,39 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, Notice, ProgressBar, Screen, TextLink, layout } from '../components/ui';
 import { TypeIcon } from '../components/incidents';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
+import { useWitnessRules } from '../hooks/useWitnessRules';
 import { ruas } from '../services';
 import { incidentTypes, severityLevels } from '../services/ruasAdapter';
-import { getDeviceLocation } from '../services/deviceLocation';
+import { getDeviceLocation, getWitnessPosition } from '../services/deviceLocation';
+import { distanceMeters } from '../utils/geo';
 import { DESCRIPTION_MAX, validateReport } from '../utils/validation';
-import { formatTime } from '../utils/format';
+import { formatDistance, formatTime } from '../utils/format';
 import { theme } from '../theme';
 
+/** ADMIN hanya memoderasi: tab Lapor menjelaskan alasannya, tanpa form. */
+function AdminNotice({ navigation }) {
+  return <Screen>
+    <Header title="Lapor Kondisi Jalan" subtitle="Akun admin RUAS" />
+    <Notice tone="primary" icon="shield" title="Akun admin khusus moderasi"
+      detail="Admin tidak melapor atau mengonfirmasi kejadian, supaya penilai tidak ikut membuat bukti yang ia nilai. Gunakan akun pengguna untuk melapor." />
+    <Button title="Buka antrean moderasi" icon="users" variant="outline" onPress={() => navigation.navigate('AntreanModerasi')} />
+  </Screen>;
+}
+
 export default function ReportFormScreen({ navigation }) {
+  const { isAdmin } = useAppContext();
+  return isAdmin ? <AdminNotice navigation={navigation} /> : <ReportForm navigation={navigation} />;
+}
+
+function ReportForm({ navigation }) {
   const { reportLocation, setReportLocation, signedIn, deviceLocation } = useAppContext();
+  const rules = useWitnessRules();
+  const keyboardOpen = useKeyboardState(state => state.isVisible);
   const [type, setType] = useState('flood');
   const [severity, setSeverity] = useState('medium');
   const [description, setDescription] = useState('');
@@ -38,7 +58,16 @@ export default function ReportFormScreen({ navigation }) {
     setErrors(next);
     // Pesan pertama juga ditampilkan di dekat tombol, karena isian yang salah bisa berada di luar layar.
     if (Object.keys(next).length) return action.setMessage(Object.values(next)[0]);
-    action.run(() => ruas.createReport(draft), report => {
+    action.run(async () => {
+      // Aturan saksi: posisi GPS pengirim diambil saat mengirim dan diperiksa server (tidak disimpan).
+      const position = await getWitnessPosition(rules.data);
+      const radius = rules.data?.radiusMeters;
+      const away = distanceMeters(position.coordinate, reportLocation.coordinate);
+      if (radius != null && away > radius + position.accuracy) {
+        throw new Error(`Titik kejadian berjarak ${formatDistance(away)} dari posisi Anda. Laporan hanya bisa dikirim dalam ${formatDistance(radius)} dari kejadian.`);
+      }
+      return ruas.createReport({ ...draft, position });
+    }, report => {
       setDescription('');
       setReportLocation(null);
       credibility.reload();
@@ -49,7 +78,8 @@ export default function ReportFormScreen({ navigation }) {
 
   const severityHint = severityLevels.find(level => level.value === severity)?.hint;
   return <Screen footer={<>
-    {signedIn && quota?.limit != null && <View style={{ gap: 6 }}>
+    {/* Saat mengetik, baris kuota disembunyikan agar ruang untuk deskripsi lebih lega. */}
+    {signedIn && quota?.limit != null && !keyboardOpen && <View style={{ gap: 6 }}>
       <View style={layout.between}><AppText variant="tiny" color={theme.colors.muted}>Kuota laporan jam ini</AppText><AppText variant="tinyStrong">{quota.remaining} dari {quota.limit} tersisa</AppText></View>
       <ProgressBar value={quota.remaining} max={quota.limit} />
       {exhausted && quota.resetsAt && <AppText variant="tiny" color={theme.colors.danger}>Kuota terisi lagi pukul {formatTime(quota.resetsAt)}.</AppText>}
@@ -72,6 +102,7 @@ export default function ReportFormScreen({ navigation }) {
       <TextLink onPress={() => navigation.navigate('PilihLokasi', { selection: 'report' })}>{reportLocation ? 'Ubah' : 'Pilih di peta'}</TextLink>
     </Card>
     <Feedback message={gps.message || errors.location} />
+    <AppText variant="tiny" color={theme.colors.muted}>Laporan hanya untuk kejadian yang Anda lihat langsung{rules.data ? `, dalam ${formatDistance(rules.data.radiusMeters)} dari posisi Anda` : ''}. Posisi GPS diperiksa saat mengirim dan tidak disimpan.</AppText>
 
     <View style={layout.group}>
       <AppText variant="heading">Jenis kejadian</AppText>

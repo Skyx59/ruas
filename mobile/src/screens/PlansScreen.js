@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Badge, Button, Card, Feedback, GradientCard, Header, Icon, Screen, layout } from '../components/ui';
+import { AppText, Badge, Button, Card, Feedback, GradientCard, Header, Icon, Screen, layout, Notice } from '../components/ui';
 import { ErrorState, LoadingState, PartnerBanner } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
@@ -15,9 +15,9 @@ function Feature({ text, light = false }) {
 }
 
 export default function PlansScreen({ navigation }) {
-  const { signedIn, plan } = useAppContext();
+  const { signedIn, plan, isAdmin } = useAppContext();
   const plans = useResource(() => ruas.plans(), []);
-  const subscription = useResource(() => ruas.subscription(), [signedIn], { enabled: signedIn });
+  const subscription = useResource(() => ruas.subscription(), [signedIn, isAdmin], { enabled: signedIn && !isAdmin });
   const action = useAction();
   const [checkoutError, setCheckoutError] = useState(null);
   const free = plans.data?.find(item => item.code === 'gratis');
@@ -33,13 +33,15 @@ export default function PlansScreen({ navigation }) {
     }, checkout => navigation.navigate('PembayaranQris', { checkout }));
   }
 
-  return <Screen footer={plus ? <>
+  // ADMIN hanya memoderasi dan tidak berlangganan: paket tetap bisa dilihat, tanpa tombol bayar.
+  return <Screen footer={plus && !isAdmin ? <>
     {checkoutError && isUnavailable(checkoutError) ? <PartnerBanner title="Pembayaran belum tersedia" detail={checkoutError.message} /> : <Feedback message={action.message} />}
     {current === 'plus' && <AppText variant="tiny" color={theme.colors.muted} style={{ textAlign: 'center' }}>Membayar lagi memperbarui masa aktif menjadi {plus.periodDays} hari sejak pembayaran, tidak ditambahkan ke sisa masa aktif.</AppText>}
     <Button title={current === 'plus' ? 'Perbarui masa aktif' : 'Lanjut ke pembayaran'} busy={action.busy} onPress={pay} />
     <AppText variant="tiny" color={theme.colors.muted} style={{ textAlign: 'center' }}>Tanpa perpanjangan otomatis. Bisa berhenti kapan saja.</AppText>
   </> : null}>
     <Header navigation={navigation} title="RUAS Plus" subtitle="Untuk yang melewati rute sama setiap hari" />
+    {isAdmin && <Notice icon="shield" title="Akun admin tidak berlangganan" detail="Plus adalah fitur pengguna. Akun admin RUAS hanya memoderasi." />}
     {plans.status === 'loading' && !plans.data ? <LoadingState message="Memuat paket…" height={260} />
       : plans.status === 'error' && !plans.data ? <ErrorState error={plans.error} title="Paket belum bisa dimuat" onRetry={plans.reload} />
         : <>

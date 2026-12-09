@@ -43,14 +43,22 @@ Animasi antarmuka (`src/components/motion.js`) hanya menandai perubahan keadaan,
 
 Tab: Home, Peta, Lapor, Rute Saya, Profil.
 
+**Akun admin hanya memoderasi.** Untuk ADMIN, tab Lapor dan Rute Saya menampilkan keterangan (bukan form), tombol konfirmasi di Detail Kejadian tidak tampil, dan Profil tidak memuat kredibilitas, statistik, riwayat laporan, maupun Plus. Paket Plus tetap bisa dilihat tanpa tombol bayar. Server juga menolak fitur itu untuk ADMIN (`403`).
+
+**Saksi di lokasi.** Laporan dan konfirmasi hanya dikirim dari dekat kejadian. Saat menekan Kirim atau Masih terjadi/Sudah selesai, aplikasi mengambil posisi GPS akurasi tinggi (`getWitnessPosition`), menolak fix yang lebih tua dari 2 menit, lebih buruk dari 100 m, atau berasal dari aplikasi pemalsu lokasi (`mocked` di Android), lalu memeriksa jarak terhadap radius dari `GET /road-reports/rules` (300 m ditambah akurasi). Posisi dikirim ke server untuk diperiksa ulang dan tidak disimpan. Di pemilih lokasi laporan, lingkaran menandai radius dari posisi pengguna. Bila lokasi terakhir jelas di luar radius, kotak konfirmasi menampilkan jaraknya dan tombol Perbarui lokasi.
+
+**Warna** (`ui.js`, `incidents.js`, `ruasAdapter.js`). Jenis kejadian memakai satu warna di ikon, legenda, dan penanda peta: Banjir biru air, Macet merah, Hambatan oranye. Status: Belum terkonfirmasi abu-biru, Terkonfirmasi biru muda, Terverifikasi biru pekat dengan centang, Diperdebatkan kuning, Selesai abu dengan centang, Kedaluwarsa abu dengan ikon jam. Hijau tidak dipakai untuk status kejadian karena di RUAS hijau berarti aman (Risiko rendah, berhasil). Chip keparahan bertingkat (Ringan kuning, Sedang oranye, Berat merah). Tingkat pelapor: Baru abu, Tersertifikasi biru, Terpercaya hijau. Teks badge dijaga kontrasnya minimal 4,5:1.
+
+**Keyboard** ditangani `react-native-keyboard-controller` di `Screen`: isi digulir mengikuti animasi keyboard sehingga field yang aktif (mis. Deskripsi laporan) tetap terlihat di atas keyboard dan footer, dan footer naik bersama keyboard. Saat keyboard terbuka, baris kuota laporan disembunyikan. Pustaka ini modul native (memerlukan `react-native-reanimated`), jadi perilakunya dicek di APK atau development build.
+
 | Layar | Isi | Endpoint |
 | --- | --- | --- |
 | Home | Cuaca saat ini dan 4 jam berikutnya, rute aktif, kejadian dalam 3 km | `GET /environment/weather`, `GET /incidents` |
 | Peta | Kejadian aktif dengan penanda per jenis, filter jenis, badge status, masa berlaku, atribusi openrouteservice dan OpenStreetMap | `GET /incidents` |
-| Pilih lokasi (modal) | Cari tempat, ketuk peta, atau GPS | `GET /places/search` (perlu masuk) |
-| Lapor | Lokasi, jenis, keparahan, deskripsi, banner sertifikasi, sisa kuota per jam | `POST /road-reports`, `GET /credibility/me` |
+| Pilih lokasi (modal) | Cari tempat dengan saran saat mengetik (mulai 3 huruf, jeda 400 ms, permintaan lama dibatalkan) dan hingga 5 titik pratinjau di peta yang bisa diketuk, cari penuh dengan Enter, ketuk peta, atau GPS. Field langsung fokus bila dibuka dari "Cari tujuan" | `GET /places/autocomplete`, `GET /places/search` (perlu masuk) |
+| Lapor | Lokasi (dalam radius saksi), jenis, keparahan, deskripsi, banner sertifikasi, sisa kuota per jam | `POST /road-reports` (dengan `position`), `GET /road-reports/rules`, `GET /credibility/me` |
 | Rekomendasi Rute | Mode, preferensi, jam berangkat, ETA dan risiko terpisah, alasan, waktu pembaruan data, saran jam berangkat (Plus), simpan rute | `POST /routes/evaluate`, `POST /saved-routes` |
-| Detail Kejadian | Jumlah laporan, status, masa berlaku, bobot kedua sisi, laporan warga tanpa identitas pelapor, konfirmasi "Masih terjadi" atau "Sudah selesai" (nonaktif untuk pelapor kejadian itu) | `GET /incidents/{id}`, `POST /incidents/{id}/confirmations` |
+| Detail Kejadian | Jumlah laporan, status, masa berlaku, bobot kedua sisi, laporan warga tanpa identitas pelapor (laporan milik sendiri tampil sebagai "Anda"), konfirmasi "Masih terjadi" atau "Sudah selesai" dari dalam radius saksi (nonaktif untuk pelapor kejadian itu) | `GET /incidents/{id}`, `POST /incidents/{id}/confirmations` (dengan `position`) |
 | Rute Saya | Rute tersimpan, peringatan (Plus), Lari Aman | `GET/DELETE /saved-routes`, `GET /alerts`, TrainTracker |
 | Profil | Nama akun (bisa diubah), tingkat pelapor, progres menuju Terpercaya, paket, riwayat laporan, Ganti Password, menu Moderator untuk ADMIN | `GET /auth/me/profile`, `PATCH /auth/me`, `GET /credibility/me`, `GET /road-reports/mine` |
 | Ganti Password | Password saat ini dan password baru; setelah berhasil semua sesi diakhiri dan pengguna masuk lagi | `POST /auth/me/password` |
@@ -107,4 +115,4 @@ Program Lari luar ruangan dinilai risikonya. Program gym, home, atau lari dalam 
 npm test
 ```
 
-Jest mencakup client HTTP, refresh satu proses, adapter RUAS, validasi dan format, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, SecureStore, dan kamera.
+Jest mencakup client HTTP, refresh satu proses, adapter RUAS, validasi dan format, jarak aturan saksi, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, keyboard, SecureStore, dan kamera.

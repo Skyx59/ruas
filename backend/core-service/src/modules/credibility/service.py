@@ -40,6 +40,7 @@ class Recording(Enum):
     REPEATED = "repeated"            # same session already recorded with the same result
     SESSION_CONFLICT = "session_conflict"
     UNKNOWN_USER = "unknown_user"
+    ADMIN_ACCOUNT = "admin_account"  # ADMIN accounts only moderate and never report
     WRONG_GUIDE = "wrong_guide"
     RETRY_TOO_SOON = "retry_too_soon"
 
@@ -177,8 +178,11 @@ class CredibilityService:
                 completed_at = _parse(existing["completed_at"])
                 outcome = Recording.REPEATED
             else:
-                if connection.execute("SELECT 1 FROM users WHERE id = ?", (str(payload.user_id),)).fetchone() is None:
+                account = connection.execute("SELECT role FROM users WHERE id = ?", (str(payload.user_id),)).fetchone()
+                if account is None:
                     return RecordingResult(Recording.UNKNOWN_USER)
+                if account["role"] == "ADMIN":
+                    return RecordingResult(Recording.ADMIN_ACCOUNT)
                 if payload.guide_version != self.guide_version:
                     return RecordingResult(Recording.WRONG_GUIDE)
                 current = self._certification(connection, payload.user_id)

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from src.middleware.errors import ErrorResponse
 from src.modules.identity.api_keys import api_key_header, quota_resets_at
-from src.modules.identity.dependencies import CurrentUser
+from src.modules.identity.dependencies import USER_ONLY, CurrentUser
 
 from .constants import WEBHOOK_SIGNATURE_HEADER
 from .models import (
@@ -41,13 +41,15 @@ def list_plans(service: Service) -> list[PlanInfo]:
 @router.post(
     "/subscriptions/checkout",
     status_code=201,
+    dependencies=[USER_ONLY],
     responses={
         200: {"model": Checkout, "description": "An unexpired pending charge for this plan is returned again"},
-        **{status: {"model": ErrorResponse} for status in (401, 422, 503)},
+        **{status: {"model": ErrorResponse} for status in (401, 403, 422, 503)},
     },
 )
 def checkout(payload: CheckoutRequest, response: Response, service: Service, user: CurrentUser) -> Checkout:
-    """Create a QRIS charge (mock provider). The QR payload and transaction ID are returned;
+    """Create a QRIS charge (mock provider; USER accounts only, ADMIN accounts never subscribe).
+    The QR payload and transaction ID are returned;
     Plus becomes active when the provider reports the payment through the webhook."""
     result, created = service.checkout(user.id, payload.plan)
     if not created:

@@ -92,11 +92,14 @@ def me(app, user):
 
 
 def post_report(app, user, lat=LAT, kind="traffic"):
-    return app.client.post(REPORTS, json={"latitude": lat, "longitude": LON, "description": "Uji", "incident_type": kind, "severity": "medium"}, headers=user.headers).json()
+    return app.client.post(REPORTS, json={"latitude": lat, "longitude": LON, "description": "Uji", "incident_type": kind, "severity": "medium",
+                                       "position": {"latitude": lat, "longitude": LON, "accuracy_meters": 10}}, headers=user.headers).json()
 
 
 def confirm(app, user, incident_id, state):
-    return app.client.post(f"{INCIDENTS}/{incident_id}/confirmations", json={"state": state}, headers=user.headers)
+    incident = app.client.get(f"{INCIDENTS}/{incident_id}").json()
+    position = {"latitude": incident.get("latitude", LAT), "longitude": incident.get("longitude", LON), "accuracy_meters": 10}
+    return app.client.post(f"{INCIDENTS}/{incident_id}/confirmations", json={"state": state, "position": position}, headers=user.headers)
 
 
 # --- guide ----------------------------------------------------------------------------------
@@ -205,7 +208,8 @@ def test_certification_event_is_published_once(app):
 def test_certified_reporter_weighs_more_and_gets_a_higher_report_limit(app):
     reporter, helper = app.account("reporter"), app.account("helper")
     submit(app, reporter, score=90)
-    created = app.client.post(REPORTS, json={"latitude": LAT, "longitude": LON, "description": "Uji", "incident_type": "traffic", "severity": "medium"}, headers=reporter.headers)
+    created = app.client.post(REPORTS, json={"latitude": LAT, "longitude": LON, "description": "Uji", "incident_type": "traffic", "severity": "medium",
+                                                "position": {"latitude": LAT, "longitude": LON, "accuracy_meters": 10}}, headers=reporter.headers)
     assert created.headers["ratelimit-limit"] == "6"
     incident = app.client.get(f"{INCIDENTS}/{created.json()['incident_id']}").json()
     assert incident["ongoing_weight"] == 1.5
@@ -288,3 +292,9 @@ def test_profile_contributor_uses_the_real_tier(app):
     submit(app, user, score=90)
     contributor = app.client.get("/api/auth/me/profile", headers=user.headers).json()["contributor"]
     assert (contributor["tier"], contributor["weight"], contributor["certification"]["status"]) == ("tersertifikasi", 1.5, "certified")
+
+
+def test_admin_accounts_cannot_be_certified(app):
+    response = submit(app, app.admin, score=95)
+    assert response.status_code == 403
+    assert "moderation only" in response.json()["error"]["message"]

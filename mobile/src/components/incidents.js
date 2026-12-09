@@ -3,10 +3,13 @@ import { theme } from '../theme';
 import { formatDistance, formatMoment, relativeTime } from '../utils/format';
 import { AppText, Badge, Button, Card, Icon, layout } from './ui';
 
+// Satu warna per jenis, dipakai ikon, legenda, dan penanda peta (assets/v3: 5f588 banjir,
+// a6fc7 macet, c8678 hambatan): banjir biru air, macet merah, hambatan oranye seperti kerucut jalan.
+// Biru air sengaja berbeda dari biru brand, yang dipakai pin titik pilihan.
 export const typeVisuals = {
-  flood: { icon: 'droplet', color: '#B7791F', background: '#FFF4D6' },
-  traffic: { icon: 'truck', color: theme.colors.danger, background: theme.colors.dangerSoft },
-  obstacle: { icon: 'alert-octagon', color: '#C77D16', background: '#FFF0DB' },
+  flood: { icon: 'droplet', color: '#0E6E9E', background: '#E2F2FA', marker: '#1E88C7' },
+  traffic: { icon: 'truck', color: theme.colors.danger, background: theme.colors.dangerSoft, marker: '#D95D5E' },
+  obstacle: { icon: 'alert-octagon', color: '#C2410C', background: '#FFF0DB', marker: '#E07B1F' },
 };
 
 export function TypeIcon({ type, size = 44 }) {
@@ -15,7 +18,7 @@ export function TypeIcon({ type, size = 44 }) {
 }
 
 export function StatusBadge({ incident }) {
-  return <Badge tone={incident.statusTone}>{incident.statusLabel}</Badge>;
+  return <Badge tone={incident.statusTone} icon={incident.statusIcon}>{incident.statusLabel}</Badge>;
 }
 
 /** Kartu kejadian di Home "Sekitar Anda". */

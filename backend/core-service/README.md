@@ -55,4 +55,6 @@ Contoh request, response, dan status HTTP tersedia di [Kontrak API](../../docs/a
 - Laporan digabung menjadi kejadian dengan status dari bobot pelapor dan konfirmasi warga. Endpoint verifikasi ADMIN dihapus dan diganti moderasi (keputusan kejadian diperdebatkan, hapus spam, blokir akun), semuanya dengan alasan di `moderation_logs`.
 - Login email, registrasi publik dengan nama akun privat, refresh token bergilir, ganti password, dan reset password lewat CLI.
 - Modul baru: kredibilitas pelapor, data lingkungan, rekomendasi rute dan Risk API, serta langganan Plus.
+- ADMIN hanya memoderasi: fitur pengguna (melapor, konfirmasi, Plus, rute tersimpan, peringatan, penilaian lari, sertifikasi) mengembalikan `403` untuk akun ADMIN.
+- Laporan dan konfirmasi hanya diterima dari pengirim dalam 300 m dari kejadian (fix GPS di `position`, tidak disimpan). Detail kejadian memuat `is_mine`. Pencarian tempat mendapat `GET /api/places/autocomplete` untuk saran saat mengetik.
 - Migrasi aditif dan idempoten saat startup; data lama tetap utuh. Compose memakai tag `ruas-core:1.0.0`. Langkah upgrade STB ada di [deployment](../../docs/deployment/README.md#upgrade-ke-v100), dan aturan domain di [aturan domain](../../docs/ddd/reporting-and-routing.md).

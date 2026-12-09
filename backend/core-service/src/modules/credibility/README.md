@@ -33,7 +33,7 @@ Tingkat turun satu level bila laporan terbantah mencapai 20% dari minimal 5 lapo
 | --- | --- | --- |
 | GET `/api/credibility/me` | Login | Tingkat, bobot, status sertifikasi, rekam jejak, sisa kuota laporan per jam, dan `progress` menuju Terpercaya (`certified`, `supported_reports`, `supported_required`, `refuted_ratio`, `refuted_max`, `next_level`). Ambang diambil dari `constants.py` |
 | GET `/api/credibility/guide` | Publik | Versi dan URL PDF panduan dari env; `503 CONTRACT_UNAVAILABLE` bila belum dikonfigurasi |
-| POST `/api/credibility/certifications` | API key `integrasi` (`certifications:write`) | Hasil satu sesi LumiSeal. Idempoten per `session_id`: `201` saat tercatat, `200` bila sesi yang sama dikirim ulang, `409` bila hasilnya berbeda, versi panduan bukan yang berlaku, atau jeda 24 jam belum lewat |
+| POST `/api/credibility/certifications` | API key `integrasi` (`certifications:write`) | Hasil satu sesi LumiSeal. Idempoten per `session_id`: `201` saat tercatat, `200` bila sesi yang sama dikirim ulang, `409` bila hasilnya berbeda, versi panduan bukan yang berlaku, atau jeda 24 jam belum lewat. `user_id` milik ADMIN ditolak `403` (ADMIN tidak melapor) |
 
 Body sertifikasi:
 

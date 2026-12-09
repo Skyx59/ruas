@@ -13,7 +13,8 @@ from src.modules.environment.flood_evidence import NoFloodEvidence
 from src.modules.road_conditions.models import ReportCreate
 from src.modules.road_conditions.service import Outcome, RoadConditionService
 
-SAMPLE = ReportCreate(latitude=-6.9, longitude=107.6, description="Laporan uji FK", incident_type="obstacle", severity="low")
+SAMPLE = ReportCreate(latitude=-6.9, longitude=107.6, description="Laporan uji FK", incident_type="obstacle", severity="low",
+                      position={"latitude": -6.9, "longitude": 107.6, "accuracy_meters": 10})
 
 
 def service(settings):

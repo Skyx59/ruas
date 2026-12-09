@@ -24,7 +24,8 @@ from src.modules.identity.security import AUDIENCE, ISSUER
 REPORTS = "/api/road-reports"
 TOKEN = "/api/auth/token"
 ME = "/api/auth/me"
-SAMPLE = {"latitude": -6.89, "longitude": 107.61, "description": "Laporan uji", "incident_type": "obstacle", "severity": "low"}
+SAMPLE = {"latitude": -6.89, "longitude": 107.61, "description": "Laporan uji", "incident_type": "obstacle", "severity": "low",
+          "position": {"latitude": -6.89, "longitude": 107.61, "accuracy_meters": 10}}
 SPAM = {"status": "spam", "reason": "Laporan iklan berulang"}
 
 
@@ -158,7 +159,10 @@ def test_rbac_admin_moderation_public_reads_and_restart(anonymous, make_user, au
     assert anonymous.patch(moderation_path, headers=user_headers, json=SPAM).status_code == 403
     assert anonymous.get(detail_path).status_code == 200
 
-    kept = anonymous.post(REPORTS, headers=admin_headers, json={**SAMPLE, "latitude": -6.95})
+    # ADMIN accounts only moderate: they cannot add reports of their own.
+    assert anonymous.post(REPORTS, headers=admin_headers, json=SAMPLE).status_code == 403
+    away = {**SAMPLE, "latitude": -6.95, "position": {**SAMPLE["position"], "latitude": -6.95}}
+    kept = anonymous.post(REPORTS, headers=user_headers, json=away)
     assert kept.status_code == 201
     assert anonymous.patch(moderation_path, headers=admin_headers, json={"status": "visible", "reason": "Bukan spam"}).status_code == 422
     assert anonymous.patch(moderation_path, headers=admin_headers, json=SPAM).status_code == 204

@@ -4,7 +4,9 @@ from typing import Annotated
 from fastapi import HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 
-from .constants import DEFAULT_SEARCH_RADIUS_METERS, MAX_SEARCH_RADIUS_METERS
+from .constants import DEFAULT_SEARCH_RADIUS_METERS, MAX_SEARCH_RADIUS_METERS, WITNESS_RADIUS_METERS
+from .geo import distance_meters
+from .models import DevicePosition
 from .service import Outcome, Result
 
 Limit = Annotated[int, Query(ge=1, le=100)]
@@ -52,3 +54,16 @@ def raise_for(result: Result) -> None:
         return
     headers = {"Retry-After": str(result.retry_after)} if result.retry_after is not None else None
     raise HTTPException(_STATUS_CODES[result.outcome], result.message, headers=headers)
+
+
+def require_witness(position: DevicePosition, latitude: float, longitude: float) -> None:
+    """Reject a report or confirmation sent from farther than the witness radius (plus the GPS
+    accuracy) from the incident point. The position is checked here and never stored."""
+    distance = distance_meters(position.latitude, position.longitude, latitude, longitude)
+    if distance > WITNESS_RADIUS_METERS + position.accuracy_meters:
+        raise RequestValidationError([{
+            "loc": ("body", "position"),
+            "msg": f"You are {round(distance)} m from the incident; reports and confirmations are accepted "
+                   f"within {WITNESS_RADIUS_METERS} m plus GPS accuracy.",
+            "type": "value_error",
+        }])
