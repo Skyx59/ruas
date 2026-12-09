@@ -7,6 +7,8 @@ Untuk contoh siap pakai berbasis curl, lihat [Panduan Cepat](panduan-cepat.md).
 ## Perubahan dari Tugas 2
 
 - `PATCH /api/road-reports/{id}/verification` **dihapus**. Status tidak lagi ditetapkan ADMIN per laporan. Laporan digabung menjadi **kejadian**, dan statusnya dihitung server dari bobot laporan dan **konfirmasi warga** (`POST /api/incidents/{id}/confirmations`). ADMIN hanya **moderator**: memutus kejadian `disputed` (`PATCH /api/incidents/{id}/resolution`), menghapus laporan spam (`PATCH /api/road-reports/{id}/moderation`), memblokir akun, dan mengelola API key. ADMIN tidak bisa memberi status `verified`.
+- **ADMIN hanya memoderasi.** Akun ADMIN mendapat `403` untuk fitur pengguna: melapor, mengonfirmasi, membeli Plus, rute tersimpan, peringatan rute, dan penilaian lari. Sertifikasi untuk `user_id` milik ADMIN juga ditolak (`403`). Data lama tidak diubah.
+- **Saksi di lokasi.** Laporan dan konfirmasi wajib membawa `position` (`latitude`, `longitude`, `accuracy_meters` ≤ 100), yaitu fix GPS pengirim. Jaraknya ke titik laporan atau kejadian paling jauh 300 m ditambah akurasi; lebih jauh mendapat `422` dengan `issues[].field` `["body","position"]`. Posisi ini hanya diperiksa, tidak disimpan. Aturannya ada di `GET /road-reports/rules`.
 - Login memakai email, dengan refresh token bergilir. Registrasi publik tersedia.
 - Modul baru: kredibilitas pelapor, data lingkungan, rekomendasi rute, langganan, dan Risk API untuk mitra.
 - Kolom `verification_status` lama dibiarkan di database dan tidak dipakai lagi.
@@ -41,15 +43,16 @@ Untuk contoh siap pakai berbasis curl, lihat [Panduan Cepat](panduan-cepat.md).
 
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
-| POST `/road-reports` | USER/ADMIN | `{latitude, longitude, description (1–500), incident_type, severity, location_label?}` → `201`, respons memuat `incident_id` dan `incident_status`. Batas per jam: Baru 3, Tersertifikasi 6, Terpercaya 10 (`429`) |
+| POST `/road-reports` | USER | `{latitude, longitude, description (1–500), incident_type, severity, location_label?, position}` → `201`, respons memuat `incident_id` dan `incident_status`. Batas per jam: Baru 3, Tersertifikasi 6, Terpercaya 10 (`429`) |
 | GET `/road-reports` | Publik | `type`, `since`, `lat`, `lon`, `radius` (≤ 20.000 m), `limit`, `offset`. Tanpa identitas pelapor |
 | GET `/road-reports/{id}` | Publik | Detail laporan |
+| GET `/road-reports/rules` | Publik | `{radius_meters: 300, max_accuracy_meters: 100, max_age_seconds: 120}`. Umur fix GPS diperiksa aplikasi, karena server tidak bisa memastikan waktu dari ponsel |
 | GET `/road-reports/mine` | Login | Riwayat milik sendiri |
 | PATCH `/road-reports/{id}/moderation` | ADMIN | `{status: "spam", reason}` → `204`, dicatat di `moderation_logs` |
 | GET `/incidents` | Publik (token opsional) | `lat`, `lon`, `radius`, `type`, `status` (dapat diulang; bawaan status aktif). Dengan token terisi `can_confirm` dan `my_confirmation` |
-| GET `/incidents/{id}` | Publik (token opsional) | Seperti di atas ditambah `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`). Untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`) |
-| POST `/incidents/{id}/confirmations` | USER/ADMIN | `{state: "ongoing" \| "cleared"}`; satu per akun dan bisa diubah. Pelapor kejadian `403`, kejadian tidak aktif `409`, 30 per jam |
-| PATCH `/incidents/{id}/resolution` | ADMIN | Hanya untuk `disputed`: `{decision: "confirmed" \| "resolved", reason}`. ADMIN yang ikut melapor atau mengonfirmasi `403` |
+| GET `/incidents/{id}` | Publik (token opsional) | Seperti di atas ditambah `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`). Dengan token, `is_mine` menandai laporan milik pemanggil. Untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`); publik dan USER tidak pernah melihat identitas pelapor |
+| POST `/incidents/{id}/confirmations` | USER | `{state: "ongoing" \| "cleared", position}`, dari dalam 300 m kejadian; satu per akun dan bisa diubah. Pelapor kejadian `403`, kejadian tidak aktif `409`, 30 per jam |
+| PATCH `/incidents/{id}/resolution` | ADMIN | Hanya untuk `disputed`: `{decision: "confirmed" \| "resolved", reason}`. ADMIN yang dulu ikut melapor atau mengonfirmasi (sebelum menjadi ADMIN) `403` |
 
 Kejadian memuat `status` (`unconfirmed`, `confirmed`, `verified`, `disputed`, `resolved`, `expired`), `report_count`, `ongoing_weight` dan `cleared_weight` beserta jumlah akunnya, `last_activity_at`, dan `expires_at`. Aturan lengkapnya ada di [ATURAN DOMAIN](../ddd/reporting-and-routing.md).
 
@@ -74,11 +77,12 @@ Kejadian memuat `status` (`unconfirmed`, `confirmed`, `verified`, `disputed`, `r
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/places/search` | Login | `q`, `lat?`, `lon?` → tempat dari geocoding ORS |
+| GET `/places/autocomplete` | Login | `q` (≥ 3 huruf), `lat?`, `lon?` → saran saat mengetik dari ORS autocomplete, maks. 5, bentuk sama dengan `/places/search`, cache 5 menit |
 | POST `/routes/evaluate` | Publik (token opsional) | `{origin, destination, mode: driving \| foot, preference: fastest \| balanced \| safest, depart_at?, round_trip?}` → rute dengan `eta_seconds`, `distance_meters`, `arrival_at`, `risk_score`, `risk_level`, `hazards`, `reasons`, `geometry`, dan `data_updated_at`. Plus mendapat `departure_suggestions` |
 | GET `/road-risks` | Login atau X-API-Key `risk:read` | Risiko area `lat`, `lon`, `radius`, `at`. Ini **Risk API** untuk mitra |
-| GET, POST `/saved-routes`; DELETE `/saved-routes/{id}` | Login | Batas per paket: Gratis 1, Plus 10 (`403`) |
-| GET `/alerts` | Login, Plus | Risiko tiap rute tersimpan, dihitung saat diminta |
-| POST `/running/assess` | Login | `{latitude, longitude, start_at, average_distance_meters, pace_minutes_per_km}` → risiko area, jam lain yang lebih rendah risikonya, dan rute melingkar (Plus) |
+| GET, POST `/saved-routes`; DELETE `/saved-routes/{id}` | USER | Batas per paket: Gratis 1, Plus 10 (`403`) |
+| GET `/alerts` | USER, Plus | Risiko tiap rute tersimpan, dihitung saat diminta |
+| POST `/running/assess` | USER | `{latitude, longitude, start_at, average_distance_meters, pace_minutes_per_km}` → risiko area, jam lain yang lebih rendah risikonya, dan rute melingkar (Plus) |
 
 ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS_API_KEY` kosong, endpoint rute dan tempat menjawab `503 CONTRACT_UNAVAILABLE`.
 
@@ -87,7 +91,7 @@ ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/plans` | Publik | Gratis dan Plus (Rp15.000, 30 hari) |
-| POST `/subscriptions/checkout` | Login | QRIS tiruan → `transaction_id`, `qr_payload`, `expires_at` (15 menit). Charge yang belum kedaluwarsa dipakai ulang (`200`) |
+| POST `/subscriptions/checkout` | USER | QRIS tiruan → `transaction_id`, `qr_payload`, `expires_at` (15 menit). Charge yang belum kedaluwarsa dipakai ulang (`200`) |
 | GET `/subscriptions/me` | Login | Paket, `active_until`, dan transaksi terakhir |
 | POST `/payments/webhook` | Tanda tangan HMAC | Header `X-Signature` berisi HMAC-SHA256 atas body mentah dengan `PAYMENT_WEBHOOK_SECRET`. Idempoten |
 | GET `/developer/usage` | X-API-Key | Pemakaian dan kuota key hari ini; tidak menghitung kuota |
@@ -99,13 +103,13 @@ ETA dan jarak selalu dari openrouteservice tanpa tambahan menit tetap. Bila `ORS
 | PATCH `/admin/users/{id}/status` | `{status: "active" \| "blocked", reason}`. Blokir mencabut semua refresh token. Tidak bisa untuk akun sendiri (`409`) |
 | GET, POST `/admin/api-keys`; DELETE `/admin/api-keys/{id}` | Jenis `mitra` (1.000 per hari), `bisnis` (50.000 per hari), `integrasi` (10.000 per hari). Key tampil sekali saat dibuat. Kuota direset tengah malam WIB |
 
-Setiap aksi ADMIN wajib membawa `reason` (5–500 karakter) dan dicatat di `moderation_logs`.
+Setiap aksi ADMIN wajib membawa `reason` (5–500 karakter) dan dicatat di `moderation_logs`. Akun ADMIN tidak bisa melapor, mengonfirmasi, membeli Plus, atau memakai rute tersimpan dan penilaian lari.
 
 ## Demonstrasi lewat Swagger UI
 
 1. Buka `/api/docs`, jalankan `POST /auth/register`, lalu **Authorize** dengan email dan password akun itu.
-2. Buat laporan dengan `POST /road-reports`, lalu buka `GET /incidents/{incident_id}`: status `unconfirmed`, `report_count` 1.
-3. Login dengan akun kedua, kirim `POST /incidents/{id}/confirmations` `{"state": "ongoing"}`, lalu lihat bobot dan status berubah. Akun pelapor yang mencoba konfirmasi mendapat `403`.
+2. Buat laporan dengan `POST /road-reports` (sertakan `position` di dekat titik laporan), lalu buka `GET /incidents/{incident_id}`: status `unconfirmed`, `report_count` 1.
+3. Login dengan akun kedua, kirim `POST /incidents/{id}/confirmations` `{"state": "ongoing", "position": {...}}`, lalu lihat bobot dan status berubah. Akun pelapor yang mencoba konfirmasi mendapat `403`.
 4. Sebagai ADMIN (dibuat lewat CLI), buka kejadian yang sama untuk melihat `reporter`, atau putuskan kejadian `disputed` dengan alasan.
 
 ## Layanan integrasi (di luar STB)

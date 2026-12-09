@@ -1,5 +1,5 @@
 import { Alert, Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Card, GradientCard, Header, Icon, IconButton, Screen, SectionHeading, TextLink, layout } from '../components/ui';
+import { AppText, Badge, Button, Card, GradientCard, Header, Icon, IconButton, Screen, SectionHeading, TextLink, layout, Notice } from '../components/ui';
 import { EmptyState, ErrorState, LoadingState, PartnerBanner, ResourceView } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useResource } from '../hooks/useResource';
@@ -71,10 +71,11 @@ function SafeRunning({ navigation }) {
 }
 
 export default function SavedRoutesScreen({ navigation }) {
-  const { signedIn, plan, applySavedRoute, trainTrackerLinked } = useAppContext();
-  const saved = useResource(() => ruas.savedRoutes(), [signedIn], { enabled: signedIn });
-  const alerts = useResource(() => ruas.alerts(), [signedIn, plan, saved.data?.items.length], { enabled: signedIn && plan === 'plus' && Boolean(saved.data?.items.length) });
-  const plans = useResource(() => ruas.plans(), [], { enabled: plan !== 'plus' });
+  const { signedIn, plan, applySavedRoute, trainTrackerLinked, isAdmin } = useAppContext();
+  const personal = signedIn && !isAdmin; // ADMIN hanya memoderasi: tanpa rute tersimpan dan Lari Aman
+  const saved = useResource(() => ruas.savedRoutes(), [personal], { enabled: personal });
+  const alerts = useResource(() => ruas.alerts(), [personal, plan, saved.data?.items.length], { enabled: personal && plan === 'plus' && Boolean(saved.data?.items.length) });
+  const plans = useResource(() => ruas.plans(), [], { enabled: plan !== 'plus' && !isAdmin });
   const plusPrice = plans.data?.find(item => item.code === 'plus')?.price;
   const alertFor = id => alerts.data?.find(item => item.savedRouteId === id);
 
@@ -91,7 +92,8 @@ export default function SavedRoutesScreen({ navigation }) {
 
   return <Screen>
     <Header title="Rute Saya" subtitle="Rute rutin dan jadwal lari Anda" trailing={<IconButton filled icon="plus" accessibilityLabel="Cari rute baru" onPress={() => navigation.navigate('PilihLokasi', { selection: 'destination', search: true })} />} />
-    {!signedIn ? <EmptyState icon="lock" title="Masuk untuk menyimpan rute" detail="Rute tersimpan dan penilaian jadwal lari memerlukan akun RUAS." action="Masuk" onAction={() => navigation.navigate('Login')} /> : <>
+    {!signedIn ? <EmptyState icon="lock" title="Masuk untuk menyimpan rute" detail="Rute tersimpan dan penilaian jadwal lari memerlukan akun RUAS." action="Masuk" onAction={() => navigation.navigate('Login')} />
+      : isAdmin ? <Notice icon="shield" title="Akun admin khusus moderasi" detail="Rute tersimpan, peringatan rute, dan Lari Aman adalah fitur pengguna. Gunakan akun pengguna untuk memakainya." /> : <>
       <SectionHeading right={saved.data ? <AppText variant="tiny" color={theme.colors.muted}>{saved.data.items.length} dari {saved.data.limit ?? '—'} · {planLabels[plan]}</AppText> : null}>Rute tersimpan</SectionHeading>
       <ResourceView resource={saved} loading={<LoadingState message="Memuat rute tersimpan…" height={110} />} errorTitle="Rute tersimpan belum bisa dimuat" isEmpty={value => !value.items.length}
         empty={<EmptyState icon="git-merge" title="Belum ada rute tersimpan" detail="Simpan rute dari halaman Rekomendasi agar risikonya bisa dipantau." action="Cari rute" onAction={() => navigation.navigate('PilihLokasi', { selection: 'destination', search: true })} />}>

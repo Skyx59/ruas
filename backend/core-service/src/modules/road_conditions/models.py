@@ -6,9 +6,38 @@ from pydantic import UUID4, BaseModel, ConfigDict, Field
 from src.modules.moderation.models import Reason
 from src.openapi_docs import SAMPLE_LAT, SAMPLE_LON
 
+from .constants import MAX_POSITION_ACCURACY_METERS, MAX_POSITION_AGE_SECONDS, WITNESS_RADIUS_METERS
+
 IncidentType = Literal["flood", "traffic", "obstacle"]
 Severity = Literal["low", "medium", "high"]
 IncidentStatus = Literal["unconfirmed", "confirmed", "verified", "disputed", "resolved", "expired"]
+
+
+class DevicePosition(BaseModel):
+    """The sender's own GPS fix. Used only to check that they are near the incident, never stored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    latitude: float = Field(strict=True, ge=-90, le=90)
+    longitude: float = Field(strict=True, ge=-180, le=180)
+    accuracy_meters: float = Field(gt=0, le=MAX_POSITION_ACCURACY_METERS, description="GPS accuracy radius")
+
+
+SAMPLE_POSITION = {"latitude": SAMPLE_LAT, "longitude": SAMPLE_LON, "accuracy_meters": 12}
+
+
+class WitnessRules(BaseModel):
+    """Reports and confirmations are accepted only from people near the incident."""
+
+    radius_meters: int = Field(description="Farthest distance from the sender's GPS fix to the incident, plus its accuracy")
+    max_accuracy_meters: int = Field(description="Fixes less accurate than this are rejected")
+    max_age_seconds: int = Field(description="Oldest GPS fix the app should send (checked by the app)")
+
+
+WITNESS_RULES = WitnessRules(
+    radius_meters=WITNESS_RADIUS_METERS, max_accuracy_meters=MAX_POSITION_ACCURACY_METERS,
+    max_age_seconds=MAX_POSITION_AGE_SECONDS,
+)
 
 
 class ReportCreate(BaseModel):
@@ -22,6 +51,7 @@ class ReportCreate(BaseModel):
             "incident_type": "flood",
             "severity": "medium",
             "location_label": "Jl. Asia Afrika",
+            "position": SAMPLE_POSITION,
         }]},
     )
 
@@ -31,6 +61,7 @@ class ReportCreate(BaseModel):
     incident_type: IncidentType
     severity: Severity
     location_label: str | None = Field(default=None, min_length=1, max_length=200)
+    position: DevicePosition = Field(description=f"The reporter's GPS fix; must be within {WITNESS_RADIUS_METERS} m of the report")
 
 
 class RoadReport(BaseModel):
@@ -92,6 +123,7 @@ class IncidentReport(BaseModel):
     description: str
     has_photo: bool = Field(description="Always false until report photos (P2) exist")
     reporter: Reporter | None = Field(default=None, description="ADMIN only; null for others and for deleted accounts")
+    is_mine: bool = Field(default=False, description="True when the caller filed this report; identifies no one else")
 
 
 class IncidentDetail(Incident):
@@ -105,9 +137,10 @@ class IncidentPage(BaseModel):
 
 
 class ConfirmationCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"state": "ongoing"}]})
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"state": "ongoing", "position": SAMPLE_POSITION}]})
 
     state: Literal["ongoing", "cleared"]
+    position: DevicePosition = Field(description=f"The sender's GPS fix; must be within {WITNESS_RADIUS_METERS} m of the incident")
 
 
 class IncidentResolution(BaseModel):

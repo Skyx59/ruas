@@ -9,7 +9,7 @@ from src.middleware.errors import ErrorResponse
 from src.modules.environment.http import SourceError
 from src.modules.identity.api_keys import Authorization
 from src.modules.identity.constants import SCOPE_RISK_READ
-from src.modules.identity.dependencies import CurrentUser, OptionalUser
+from src.modules.identity.dependencies import USER_ONLY, CurrentUser, OptionalUser
 from src.modules.road_conditions.constants import DEFAULT_SEARCH_RADIUS_METERS, MAX_SEARCH_RADIUS_METERS
 from src.openapi_docs import SAMPLE_LAT, SAMPLE_LON, sample
 
@@ -62,6 +62,23 @@ def search_places(
     return [Place(label=p.label, latitude=p.latitude, longitude=p.longitude) for p in places]
 
 
+@router.get("/places/autocomplete", responses=ERRORS)
+def autocomplete_places(
+    service: Service,
+    user: CurrentUser,
+    q: Annotated[str, Query(min_length=3, max_length=200, openapi_examples=sample("Stasiun Band"))],
+    lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+    lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
+) -> list[Place]:
+    """Suggestions while typing (openrouteservice autocomplete, for partial text), up to 5,
+    optionally biased toward lat/lon. Same shape as /places/search; cached for 5 minutes."""
+    try:
+        places = service.ors.autocomplete(q, (lat, lon) if lat is not None and lon is not None else None)
+    except SourceError:
+        raise HTTPException(503, "Place search is unavailable right now.") from None
+    return [Place(label=p.label, latitude=p.latitude, longitude=p.longitude) for p in places]
+
+
 @router.post("/routes/evaluate", responses=ERRORS)
 def evaluate_routes(payload: RouteRequest, service: Service, user: OptionalUser) -> RouteEvaluation:
     """Alternative routes from openrouteservice, each with ETA and distance from ORS (no fixed
@@ -103,12 +120,12 @@ def road_risks(
     return service.road_risk(lat, lon, radius, _utc(at))
 
 
-@router.get("/saved-routes", responses=ERRORS)
+@router.get("/saved-routes", dependencies=[USER_ONLY], responses=ERRORS)
 def list_saved_routes(service: Service, user: CurrentUser) -> SavedRouteList:
     return SavedRouteList(items=service.list_saved(user.id), limit=service.saved_route_limit(user.id))
 
 
-@router.post("/saved-routes", status_code=201, responses=ERRORS)
+@router.post("/saved-routes", status_code=201, dependencies=[USER_ONLY], responses=ERRORS)
 def save_route(payload: SavedRouteCreate, service: Service, user: CurrentUser) -> SavedRoute:
     """Save a route. Gratis allows 1 saved route, Plus 10."""
     try:
@@ -117,14 +134,14 @@ def save_route(payload: SavedRouteCreate, service: Service, user: CurrentUser) -
         raise HTTPException(403, f"Your plan allows {exc.args[0]} saved route(s).") from None
 
 
-@router.delete("/saved-routes/{route_id}", status_code=204, responses=ERRORS)
+@router.delete("/saved-routes/{route_id}", status_code=204, dependencies=[USER_ONLY], responses=ERRORS)
 def delete_saved_route(route_id: UUID4, service: Service, user: CurrentUser) -> Response:
     if not service.delete_saved(user.id, route_id):
         raise HTTPException(404, "Saved route not found.")
     return Response(status_code=204)
 
 
-@router.get("/alerts", responses=ERRORS)
+@router.get("/alerts", dependencies=[USER_ONLY], responses=ERRORS)
 def alerts(service: Service, user: CurrentUser) -> AlertList:
     """Plus only, computed on request: saved routes whose best route is at Sedang or Tinggi risk."""
     try:
@@ -137,7 +154,7 @@ def alerts(service: Service, user: CurrentUser) -> AlertList:
         raise HTTPException(503, "The routing service is unavailable right now.") from None
 
 
-@router.post("/running/assess", responses=ERRORS)
+@router.post("/running/assess", dependencies=[USER_ONLY], responses=ERRORS)
 def assess_running(payload: RunningRequest, service: Service, user: CurrentUser) -> RunningAssessment:
     """Risk of a run: the area within half the average distance at the run time, other hours of
     the same day with lower risk, and (Plus) a walking loop of the average distance."""

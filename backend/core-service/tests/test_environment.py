@@ -190,7 +190,8 @@ def test_flood_incident_is_verified_by_a_nearby_petabencana_report(env, make_use
     env.floods.payload["result"]["features"] = [flood_feature("dekat", LAT + 0.001, LON, datetime.now(UTC) - timedelta(minutes=10))]
     user = make_user()
     headers = {"Authorization": f"Bearer {env.client.app.state.identity_security.issue_access(user.id)}"}
-    body = {"latitude": LAT, "longitude": LON, "description": "Banjir setinggi lutut", "severity": "medium"}
+    body = {"latitude": LAT, "longitude": LON, "description": "Banjir setinggi lutut", "severity": "medium",
+            "position": {"latitude": LAT, "longitude": LON, "accuracy_meters": 10}}
     flood = env.client.post("/api/road-reports", json={**body, "incident_type": "flood"}, headers=headers).json()
     traffic = env.client.post("/api/road-reports", json={**body, "incident_type": "traffic"}, headers=headers).json()
     assert flood["incident_status"] == "verified"
@@ -201,5 +202,6 @@ def test_without_petabencana_data_floods_are_not_verified(env, make_user):
     env.floods.fail = True
     user = make_user()
     headers = {"Authorization": f"Bearer {env.client.app.state.identity_security.issue_access(user.id)}"}
-    created = env.client.post("/api/road-reports", json={"latitude": LAT, "longitude": LON, "description": "Banjir", "incident_type": "flood", "severity": "low"}, headers=headers)
+    created = env.client.post("/api/road-reports", json={"latitude": LAT, "longitude": LON, "description": "Banjir", "incident_type": "flood", "severity": "low",
+                                                              "position": {"latitude": LAT, "longitude": LON, "accuracy_meters": 10}}, headers=headers)
     assert created.status_code == 201 and created.json()["incident_status"] == "unconfirmed"

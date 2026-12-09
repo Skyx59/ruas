@@ -172,7 +172,8 @@ def people(anonymous, make_user):
 
 
 def post(client, user, description="Air setinggi mata kaki", severity="medium", lat=LAT):
-    return client.post(REPORTS, json={"latitude": lat, "longitude": LON, "description": description, "incident_type": "flood", "severity": severity}, headers=user.headers).json()
+    return client.post(REPORTS, json={"latitude": lat, "longitude": LON, "description": description, "incident_type": "flood", "severity": severity,
+                                     "position": {"latitude": lat, "longitude": LON, "accuracy_meters": 10}}, headers=user.headers).json()
 
 
 def test_incident_lists_reports_without_identity_for_public_and_users(anonymous, people):

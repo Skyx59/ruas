@@ -24,8 +24,14 @@ def north(meters):
     return LAT + meters / METERS_PER_DEGREE_LATITUDE
 
 
+def at(lat=LAT, lon=LON, accuracy=10):
+    """A GPS fix of the sender (reports and confirmations must come from within 300 m)."""
+    return {"latitude": lat, "longitude": lon, "accuracy_meters": accuracy}
+
+
 def report(kind="traffic", severity="medium", lat=LAT, lon=LON, **extra):
-    return {"latitude": lat, "longitude": lon, "description": "Uji kejadian", "incident_type": kind, "severity": severity, **extra}
+    return {"latitude": lat, "longitude": lon, "description": "Uji kejadian", "incident_type": kind, "severity": severity,
+            "position": at(lat, lon), **extra}
 
 
 class Tiers:
@@ -68,8 +74,11 @@ def world(anonymous, make_user):
             return anonymous.post(REPORTS, json=report(**fields), headers=user.headers)
 
         @staticmethod
-        def confirm(user, incident_id, state):
-            return anonymous.post(f"{INCIDENTS}/{incident_id}/confirmations", json={"state": state}, headers=user.headers)
+        def confirm(user, incident_id, state, position=None):
+            if position is None:
+                incident = anonymous.get(f"{INCIDENTS}/{incident_id}").json()
+                position = at(incident["latitude"], incident["longitude"]) if "latitude" in incident else at()
+            return anonymous.post(f"{INCIDENTS}/{incident_id}/confirmations", json={"state": state, "position": position}, headers=user.headers)
 
         @staticmethod
         def incident(incident_id, user=None):
@@ -348,12 +357,71 @@ def test_admin_can_only_decide_disputed_incidents_and_never_verify(world, settin
     assert logs(settings) == []
 
 
-def test_admin_who_took_part_cannot_decide(world):
+def test_admin_who_took_part_cannot_decide(world, settings):
+    # ADMIN accounts cannot report any more; reports filed before an account became ADMIN still
+    # bar it from deciding that incident.
     incident_id = make_disputed(world)
-    admin = world.account("mod.admin", Role.ADMIN)
-    world.client.post(REPORTS, json=report(), headers=admin.headers)  # joins the incident as a reporter
+    admin = world.account("mod.admin")
+    assert world.post(admin).status_code == 201  # joins the incident as a reporter while still a USER
+    with connection_to(settings.db_path) as connection:
+        connection.execute("UPDATE users SET role = 'ADMIN' WHERE id = ?", (str(admin.id),))
     response = world.client.patch(f"{INCIDENTS}/{incident_id}/resolution", json={"decision": "confirmed", "reason": REASON}, headers=admin.headers)
     assert response.status_code == 403
+
+
+def test_admin_accounts_cannot_report_or_confirm(world):
+    reporter, admin = world.account("reporter"), world.account("mod.admin", Role.ADMIN)
+    incident_id = world.post(reporter).json()["incident_id"]
+    created = world.post(admin)
+    assert created.status_code == 403 and "moderation only" in created.json()["error"]["message"]
+    assert world.confirm(admin, incident_id, "ongoing").status_code == 403
+
+
+# --- witness radius -------------------------------------------------------------------------
+
+
+def test_witness_rules_are_public():
+    from src.modules.road_conditions.constants import MAX_POSITION_ACCURACY_METERS, MAX_POSITION_AGE_SECONDS, WITNESS_RADIUS_METERS
+    assert (WITNESS_RADIUS_METERS, MAX_POSITION_ACCURACY_METERS, MAX_POSITION_AGE_SECONDS) == (300, 100, 120)
+
+
+def test_reports_are_accepted_only_near_the_sender(world):
+    from src.modules.road_conditions.geo import METERS_PER_DEGREE_LATITUDE
+    assert world.client.get(f"{REPORTS}/rules").json() == {"radius_meters": 300, "max_accuracy_meters": 100, "max_age_seconds": 120}
+    user = world.account("near.user")
+    north = lambda meters: LAT + meters / METERS_PER_DEGREE_LATITUDE
+    far = world.post(user, position=at(north(320), LON, accuracy=10))
+    assert far.status_code == 422
+    issue = far.json()["error"]["issues"][0]
+    assert issue["field"] == ["body", "position"] and "320 m" in issue["message"]
+    assert world.post(user, position=at(north(290), LON)).status_code == 201
+    # GPS accuracy widens the allowance, but fixes worse than 100 m are refused outright.
+    assert world.post(user, kind="obstacle", position=at(north(380), LON, accuracy=90)).status_code == 201
+    vague = world.post(user, kind="flood", position=at(LAT, LON, accuracy=150))
+    assert vague.status_code == 422 and vague.json()["error"]["issues"][0]["field"] == ["body", "position", "accuracy_meters"]
+    assert world.post(user, kind="flood", position=None).status_code == 422
+
+
+def test_confirmations_are_accepted_only_near_the_incident(world):
+    from src.modules.road_conditions.geo import METERS_PER_DEGREE_LATITUDE
+    reporter, witness = world.account("reporter"), world.account("witness")
+    incident_id = world.post(reporter).json()["incident_id"]
+    away = at(LAT + 2_000 / METERS_PER_DEGREE_LATITUDE, LON)
+    response = world.confirm(witness, incident_id, "cleared", position=away)
+    assert response.status_code == 422 and response.json()["error"]["issues"][0]["field"] == ["body", "position"]
+    assert world.confirm(witness, incident_id, "cleared").status_code == 200
+    assert world.client.post(f"{INCIDENTS}/{uuid4()}/confirmations", json={"state": "ongoing", "position": at()}, headers=witness.headers).status_code == 404
+
+
+def test_incident_detail_marks_only_the_callers_reports(world):
+    a, b = world.account("a.user"), world.account("b.user")
+    incident_id = world.post(a).json()["incident_id"]
+    world.post(b)
+    path = f"{INCIDENTS}/{incident_id}"
+    assert [item["is_mine"] for item in world.client.get(path, headers=a.headers).json()["reports"]] == [True, False]
+    assert [item["is_mine"] for item in world.client.get(path, headers=b.headers).json()["reports"]] == [False, True]
+    public = world.client.get(path).json()["reports"]
+    assert [item["is_mine"] for item in public] == [False, False] and all(item["reporter"] is None for item in public)
 
 
 # --- spam moderation ----------------------------------------------------------------------

@@ -64,6 +64,8 @@ def record_certification(
     match result.outcome:
         case Recording.UNKNOWN_USER:
             raise HTTPException(404, "User not found.")
+        case Recording.ADMIN_ACCOUNT:
+            raise HTTPException(403, "Admin accounts are for moderation only and cannot be certified as reporters.")
         case Recording.WRONG_GUIDE:
             raise HTTPException(409, "The session used a guide version that is not the current one.")
         case Recording.SESSION_CONFLICT:

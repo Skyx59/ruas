@@ -102,7 +102,7 @@ curl -X POST -H "Content-Type: application/json" \
 ```sh
 # 18. Kirim laporan (incident_type: flood | traffic | obstacle; severity: low | medium | high)
 curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <TOKEN>" \
-  -d '{"latitude":-6.9147,"longitude":107.6098,"incident_type":"flood","severity":"medium","description":"Genangan setinggi mata kaki","location_label":"Jl. Asia Afrika"}' \
+  -d '{"latitude":-6.9147,"longitude":107.6098,"incident_type":"flood","severity":"medium","description":"Genangan setinggi mata kaki","location_label":"Jl. Asia Afrika","position":{"latitude":-6.9149,"longitude":107.6099,"accuracy_meters":12}}' \
   "https://antislop.stei.fun/api/road-reports"
 
 # 19. Riwayat laporan milik sendiri
@@ -110,7 +110,7 @@ curl -H "Authorization: Bearer <TOKEN>" "https://antislop.stei.fun/api/road-repo
 
 # 20. Konfirmasi kejadian dari warga lain (state: ongoing = masih terjadi | cleared = sudah selesai)
 curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <TOKEN>" \
-  -d '{"state":"ongoing"}' \
+  -d '{"state":"ongoing","position":{"latitude":-6.9149,"longitude":107.6099,"accuracy_meters":12}}' \
   "https://antislop.stei.fun/api/incidents/<INCIDENT_ID>/confirmations"
 
 # 21. Tingkat dan kuota pelapor (Baru / Tersertifikasi / Terpercaya)
@@ -122,12 +122,18 @@ curl "https://antislop.stei.fun/api/credibility/guide"
 
 Respons nomor 18 memuat `incident_id` dan `incident_status`, yaitu kejadian tempat laporan itu digabungkan.
 
+`position` adalah posisi GPS pengirim. Laporan dan konfirmasi hanya diterima dalam 300 m dari titik kejadian (ditambah akurasi GPS, maks. 100 m); lebih jauh mendapat `422`. Posisi ini tidak disimpan. Akun ADMIN mendapat `403` karena hanya memoderasi.
+
 ## D. Rute, lokasi, dan lari
 
 ```sh
 # 23. Cari tempat berdasarkan nama
 curl -G -H "Authorization: Bearer <TOKEN>" --data-urlencode "q=Gedung Sate" \
   "https://antislop.stei.fun/api/places/search"
+
+# 23b. Saran tempat saat mengetik (minimal 3 huruf)
+curl -G -H "Authorization: Bearer <TOKEN>" --data-urlencode "q=Stasiun Band" \
+  "https://antislop.stei.fun/api/places/autocomplete"
 
 # 24. Risiko area di sekitar titik (radius dalam meter, bawaan 2000)
 curl -H "Authorization: Bearer <TOKEN>" \

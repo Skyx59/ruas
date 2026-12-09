@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
 import { theme } from '../theme';
 import Logo from './Logo';
+import { usePop, useShake } from './motion';
 
 export function Icon({ name, size = 20, color = theme.colors.primary, style }) {
   return <Feather name={name} size={size} color={color} style={style} />;
@@ -19,17 +21,35 @@ export function AppText({ children, variant = 'body', color, style, ...props }) 
   return <Text {...props} style={[styles.text, textVariants[variant], color && { color }, style, fit]}>{children}</Text>;
 }
 
+/**
+ * Kerangka layar. Keyboard ditangani react-native-keyboard-controller: isi digulir mengikuti
+ * animasi keyboard sehingga field yang aktif tetap terlihat di atas keyboard dan footer, dan
+ * footer (mis. tombol Kirim) naik bersama keyboard. Bekerja juga pada Android edge-to-edge,
+ * tempat jendela tidak lagi mengecil saat keyboard muncul.
+ */
 export function Screen({ children, contentStyle, scroll = true, footer, refreshControl }) {
   const navigation = useNavigation();
   const isTab = navigation.getState?.()?.type === 'tab';
+  const footerRef = useRef(null);
+  const [footerHeight, setFooterHeight] = useState(0);
+  // Jarak footer ke tepi bawah layar (tab bar atau area aman). Keyboard diukur dari tepi bawah layar,
+  // jadi jarak ini dikurangkan agar footer menempel tepat di atas keyboard.
+  const [footerGap, setFooterGap] = useState(0);
+  function measureFooter(event) {
+    setFooterHeight(event.nativeEvent.layout.height);
+    footerRef.current?.measureInWindow?.((x, y, width, height) => {
+      if (Number.isFinite(y)) setFooterGap(Math.max(0, Dimensions.get('window').height - y - height));
+    });
+  }
   const content = scroll
-    ? <ScrollView refreshControl={refreshControl} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</ScrollView>
+    ? <KeyboardAwareScrollView bottomOffset={footer ? footerHeight + 12 : 24} refreshControl={refreshControl} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</KeyboardAwareScrollView>
     : <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>;
   return <SafeAreaView edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={styles.screen}>
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {content}
-      {footer && <View style={styles.footer}>{footer}</View>}
-    </KeyboardAvoidingView>
+    <View style={styles.flex}>{content}</View>
+    {footer && <KeyboardStickyView offset={{ closed: 0, opened: footerGap }}>
+      <View ref={footerRef} collapsable={false} onLayout={measureFooter} style={styles.footer}>{footer}</View>
+    </KeyboardStickyView>}
   </SafeAreaView>;
 }
 
@@ -97,14 +117,19 @@ export function Field({ label, error, password = false, icon, style, inputStyle,
 
 /** Pilihan berbentuk pil (filter, preferensi, keparahan). */
 export function Chips({ options, value, onChange, tone = 'primary', scroll = false }) {
-  const palette = {
+  const palettes = {
     primary: [theme.colors.primary, theme.colors.surface, theme.colors.primary],
-    warning: [theme.colors.warningSoft, theme.colors.warning, theme.colors.yellow],
-  }[tone] || [theme.colors.primary, theme.colors.surface, theme.colors.primary];
+    warning: [theme.colors.warningSoft, '#85590F', theme.colors.yellow],
+    // Keparahan bertingkat: ringan kuning, sedang oranye, berat merah (latar, teks ≥ 4,5:1, garis).
+    low: ['#FFF4D6', '#85590F', '#F4C45C'],
+    medium: ['#FFF0DB', '#9A4A07', '#E07B1F'],
+    high: [theme.colors.dangerSoft, '#B93A4A', theme.colors.danger],
+  };
   const items = options.map(option => {
     const key = typeof option === 'string' ? option : option.value;
     const label = typeof option === 'string' ? option : option.label;
     const selected = key === value;
+    const palette = palettes[option.tone || tone] || palettes.primary;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} key={key} onPress={() => onChange(key)} style={[styles.chip, !scroll && styles.flex, selected && { backgroundColor: palette[0], borderColor: palette[2] }]}>
       <AppText variant="tinyStrong" color={selected ? palette[1] : theme.colors.text}>{label}</AppText>
     </Pressable>;
@@ -127,19 +152,26 @@ export function Segmented({ options, value, onChange }) {
   })}</View>;
 }
 
+// Teks badge berukuran 11 px, jadi setiap pasangan latar dan teks dijaga kontrasnya ≥ 4,5:1 (WCAG AA).
 const badgePalette = {
   primary: [theme.colors.soft, theme.colors.primary],
+  primarySolid: [theme.colors.primary, theme.colors.surface],
+  neutral: ['#E8EEF8', '#4A5B78'],
   success: [theme.colors.successSoft, theme.colors.success],
-  warning: [theme.colors.warningSoft, theme.colors.warning],
-  danger: [theme.colors.dangerSoft, theme.colors.danger],
-  muted: ['#EEF1F6', theme.colors.muted],
+  warning: [theme.colors.warningSoft, '#85590F'],
+  danger: [theme.colors.dangerSoft, '#B93A4A'],
+  muted: ['#EEF1F6', '#56667D'],
   plus: [theme.colors.yellow, theme.colors.dark],
   light: ['rgba(255,255,255,0.92)', theme.colors.primary],
 };
 
-export function Badge({ children, tone = 'primary', style }) {
+/** Label status kecil. `icon` (Feather) membedakan status bertone sama, mis. Selesai dan Kedaluwarsa. */
+export function Badge({ children, tone = 'primary', icon, style }) {
   const palette = badgePalette[tone] || badgePalette.primary;
-  return <View style={[styles.badge, { backgroundColor: palette[0] }, style]}><AppText variant="tinyStrong" color={palette[1]}>{children}</AppText></View>;
+  return <View style={[styles.badge, icon && styles.badgeWithIcon, { backgroundColor: palette[0] }, style]}>
+    {icon && <Icon name={icon} size={11} color={palette[1]} />}
+    <AppText variant="tinyStrong" color={palette[1]}>{children}</AppText>
+  </View>;
 }
 
 export function Notice({ title, detail, icon = 'info', tone = 'primary', onPress, trailing }) {
@@ -155,8 +187,18 @@ export function Notice({ title, detail, icon = 'info', tone = 'primary', onPress
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress}>{content}</Pressable> : content;
 }
 
+/** Pesan di bawah field/tombol. Galat bergetar singkat saat muncul; berhasil diawali tanda centang. */
 export function Feedback({ message, neutral = false, success = false }) {
-  return message ? <AppText accessibilityLiveRegion="polite" variant="caption" color={success ? theme.colors.success : neutral ? theme.colors.muted : theme.colors.danger}>{message}</AppText> : null;
+  const error = !success && !neutral;
+  const shake = useShake(message, error);
+  const pop = usePop(success ? message : null);
+  if (!message) return null;
+  const color = success ? theme.colors.success : neutral ? theme.colors.muted : theme.colors.danger;
+  if (success) return <View style={styles.row} accessibilityLiveRegion="polite">
+    <Animated.View style={pop}><Icon name="check-circle" size={16} color={color} /></Animated.View>
+    <AppText variant="caption" color={color} style={styles.flex}>{message}</AppText>
+  </View>;
+  return <Animated.View style={error ? shake : null}><AppText accessibilityLiveRegion="polite" variant="caption" color={color}>{message}</AppText></Animated.View>;
 }
 
 export function ProgressBar({ value, max, color = theme.colors.primary, track = theme.colors.border, height = 6 }) {
@@ -165,7 +207,7 @@ export function ProgressBar({ value, max, color = theme.colors.primary, track = 
 }
 
 export function Avatar({ label, size = 40, tone = 'primary' }) {
-  const palette = tone === 'warning' ? [theme.colors.warningSoft, theme.colors.warning] : [theme.colors.soft, theme.colors.primary];
+  const palette = tone === 'warning' ? [theme.colors.warningSoft, theme.colors.warning] : tone === 'dark' ? [theme.colors.primary, theme.colors.surface] : [theme.colors.soft, theme.colors.primary];
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: palette[0], alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: theme.colors.surface }}>
     <AppText style={{ fontFamily: theme.fonts.bold, fontSize: size * 0.36, color: palette[1] }}>{label}</AppText>
   </View>;
@@ -243,6 +285,7 @@ const styles = StyleSheet.create({
   segment: { flex: 1, minHeight: 38, borderRadius: 10, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   segmentSelected: { backgroundColor: theme.colors.surface, boxShadow: '0px 1px 4px rgba(23,46,98,0.08)' },
   badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, alignSelf: 'flex-start' },
+  badgeWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   notice: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 13, alignItems: 'flex-start' },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   menuDivider: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },

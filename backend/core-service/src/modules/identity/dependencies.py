@@ -44,9 +44,15 @@ def get_optional_user(request: Request, token: Annotated[str | None, Depends(oau
 OptionalUser = Annotated[User | None, Depends(get_optional_user)]
 
 
-def require_roles(*roles: Role) -> Callable[[User], None]:
+def require_roles(*roles: Role, message: str = "Your role does not permit this action.") -> Callable[[User], None]:
     def authorize(user: CurrentUser) -> None:
         if user.role not in roles:
-            raise HTTPException(403, "Your role does not permit this action.")
+            raise HTTPException(403, message)
 
     return authorize
+
+
+ADMIN_MODERATES_ONLY = "Admin accounts are for moderation only. Use a user account for this feature."
+USER_ONLY = Depends(require_roles(Role.USER, message=ADMIN_MODERATES_ONLY))
+"""For user features (reporting, confirming, Plus, saved routes, running). ADMIN accounts only
+moderate: they never add evidence they may later judge, and never subscribe."""

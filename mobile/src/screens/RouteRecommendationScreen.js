@@ -50,7 +50,7 @@ function RouteCard({ route, recommended, selected, onPress }) {
 }
 
 export default function RouteRecommendationScreen({ navigation }) {
-  const { trip, swapTrip, travelMode, setTravelMode, preference, setPreference, departAt, setDepartAt, setActiveRoute, signedIn, plan } = useAppContext();
+  const { trip, swapTrip, travelMode, setTravelMode, preference, setPreference, departAt, setDepartAt, setActiveRoute, signedIn, plan, isAdmin } = useAppContext();
   const [selectedId, setSelectedId] = useState(null);
   const [showTimes, setShowTimes] = useState(false);
   const save = useAction();
@@ -83,7 +83,7 @@ export default function RouteRecommendationScreen({ navigation }) {
     <Feedback message={save.message} />
     <Feedback message={saved} success />
     <View style={layout.row}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Simpan rute" disabled={save.busy} onPress={saveRoute} style={{ width: 52, height: 48, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}><Icon name="bookmark" size={20} /></Pressable>
+      {!isAdmin && <Pressable accessibilityRole="button" accessibilityLabel="Simpan rute" disabled={save.busy} onPress={saveRoute} style={{ width: 52, height: 48, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' }}><Icon name="bookmark" size={20} /></Pressable>}
       <Button title={`Mulai ${selected.name}`} onPress={start} style={layout.flex} />
     </View>
   </> : null}>
@@ -117,7 +117,7 @@ export default function RouteRecommendationScreen({ navigation }) {
                 <Badge tone={item.riskTone}>Risiko {item.riskLevel.toLowerCase()}</Badge>
               </View>)}
             </Card>}
-            {evaluation.data.departureNote && <Pressable disabled={plan === 'plus'} onPress={() => navigation.navigate('PaketPlus')}><AppText variant="tiny" color={plan === 'plus' ? theme.colors.muted : theme.colors.primary}>{evaluation.data.departureNote}</AppText></Pressable>}
+            {evaluation.data.departureNote && !isAdmin && <Pressable disabled={plan === 'plus'} onPress={() => navigation.navigate('PaketPlus')}><AppText variant="tiny" color={plan === 'plus' ? theme.colors.muted : theme.colors.primary}>{evaluation.data.departureNote}</AppText></Pressable>}
             <AppText variant="tiny" color={theme.colors.muted}>
               Diperbarui {relativeTime(evaluation.data.dataUpdatedAt.incidents)}{evaluation.data.dataUpdatedAt.weather ? ` · cuaca ${formatTime(evaluation.data.dataUpdatedAt.weather)}` : ''}. Risiko adalah perkiraan dari laporan warga dan cuaca, bukan jaminan keselamatan.
             </AppText>

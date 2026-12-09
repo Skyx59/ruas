@@ -6,6 +6,7 @@ Modul ini mengelola laporan warga, kejadian (gabungan laporan), konfirmasi warga
 
 - Laporan adalah klaim satu akun: koordinat, `incident_type` (`flood`, `traffic`, `obstacle`), `severity` (`low`, `medium`, `high`), deskripsi, dan label lokasi opsional. Jenis dan keparahan wajib untuk laporan baru.
 - Laporan baru masuk ke kejadian **sejenis** yang masih aktif dalam radius **150 m** (yang terdekat bila ada beberapa). Bila tidak ada, laporan memulai kejadian baru. Titik pusat kejadian tetap di laporan pertama.
+- **Saksi di lokasi:** laporan dan konfirmasi membawa `position` (fix GPS pengirim, akurasi ≤ 100 m). Jarak posisi itu ke titik laporan atau kejadian paling jauh `WITNESS_RADIUS_METERS` (300 m) ditambah akurasinya; lebih jauh ditolak `422`. Posisi hanya diperiksa (`queries.require_witness`), tidak disimpan. Umur fix (≤ 120 detik) dan lokasi palsu diperiksa aplikasi, karena server tidak bisa memastikan data waktu dari ponsel. `GET /api/road-reports/rules` membagikan angka ini ke aplikasi.
 - Keparahan kejadian adalah keparahan tertinggi dari laporan yang tampil.
 - Masa berlaku: traffic 2 jam, flood 6 jam, obstacle 24 jam, dihitung ulang dari laporan atau konfirmasi `ongoing` terakhir. Konfirmasi `ongoing` yang kemudian diubah menjadi `cleared` tetap dihitung sebagai aktivitas pada saat diberikan, sehingga mengubah konfirmasi tidak memperpendek masa berlaku.
 - Laporan yang tersimpan sebelum v1.0.0 tidak dibuatkan kejadian. Kolom `verification_status` lama dibiarkan dan tidak dipakai.
@@ -37,21 +38,22 @@ Waktu pertama kejadian mencapai `confirmed`/`verified` (`supported_at`) dan wakt
 
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
-| POST `/api/road-reports` | USER/ADMIN | Membuat laporan; respons memuat `incident_id` dan `incident_status` |
+| POST `/api/road-reports` | USER | Membuat laporan dengan `position` pelapor; respons memuat `incident_id` dan `incident_status` |
+| GET `/api/road-reports/rules` | Publik | Radius saksi, akurasi terburuk, dan umur fix GPS terlama |
 | GET `/api/road-reports` | Publik | Filter `lat`, `lon`, `radius` (m, bawaan 2.000, maks 20.000), `type`, `since`; laporan spam disembunyikan |
 | GET `/api/road-reports/mine` | Login | Riwayat milik sendiri |
 | GET `/api/road-reports/{id}` | Publik | Detail laporan |
 | PATCH `/api/road-reports/{id}/moderation` | ADMIN | `{"status": "spam", "reason": "..."}` |
 | GET `/api/incidents` | Publik | Filter area, `type`, dan `status` (bisa diulang; bawaan status aktif). Kejadian `expired`/`resolved` hanya dicari dalam 7 hari terakhir |
-| GET `/api/incidents/{id}` | Publik | Detail dengan `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`; laporan spam tidak ikut). `can_confirm` dan `my_confirmation` terisi bila ada token. Hanya untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`); respons publik dan USER tidak pernah memuat identitas pelapor. `has_photo` selalu `false` sampai foto laporan (P2) tersedia |
-| POST `/api/incidents/{id}/confirmations` | USER/ADMIN | `{"state": "ongoing" \| "cleared"}` |
+| GET `/api/incidents/{id}` | Publik | Detail dengan `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`; laporan spam tidak ikut). `can_confirm` dan `my_confirmation` terisi bila ada token. Hanya untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`); respons publik dan USER tidak pernah memuat identitas pelapor. Dengan token, `is_mine` menandai laporan milik pemanggil. `has_photo` selalu `false` sampai foto laporan (P2) tersedia |
+| POST `/api/incidents/{id}/confirmations` | USER | `{"state": "ongoing" \| "cleared", "position": {...}}`, dari dalam 300 m kejadian |
 | PATCH `/api/incidents/{id}/resolution` | ADMIN | Hanya untuk `disputed`: `{"decision": "confirmed" \| "resolved", "reason": "..."}` |
 
 Endpoint verifikasi `PATCH /api/road-reports/{id}/verification` dari versi sebelumnya dihapus dan diganti moderasi serta konfirmasi warga.
 
 ## Moderasi
 
-ADMIN hanya moderator: memutus kejadian `disputed`, menandai laporan spam, memblokir akun, dan mengelola API key. ADMIN tidak bisa memberi status `verified` dan tidak bisa memutus kejadian yang ia laporkan atau konfirmasi. Setiap aksi wajib beralasan dan dicatat di `moderation_logs` dalam transaksi yang sama. Laporan spam tidak tampil di endpoint publik dan tidak dihitung pada kejadiannya, tetapi tetap dihitung dalam batas per jam dan jumlah laporan pemiliknya.
+ADMIN hanya moderator: memutus kejadian `disputed`, menandai laporan spam, memblokir akun, dan mengelola API key. ADMIN tidak bisa memberi status `verified`. Akun ADMIN juga tidak bisa melapor atau mengonfirmasi (`403`), supaya penilai tidak ikut membuat bukti. Laporan atau konfirmasi lama dari akun yang kemudian menjadi ADMIN tetap menghalanginya memutus kejadian itu. Setiap aksi wajib beralasan dan dicatat di `moderation_logs` dalam transaksi yang sama. Laporan spam tidak tampil di endpoint publik dan tidak dihitung pada kejadiannya, tetapi tetap dihitung dalam batas per jam dan jumlah laporan pemiliknya.
 
 ## Event domain
 

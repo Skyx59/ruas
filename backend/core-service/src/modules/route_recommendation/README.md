@@ -25,11 +25,12 @@ Rute, ETA, dan jarak selalu berasal dari [openrouteservice](https://openrouteser
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/api/places/search?q=` | Login | Pencarian tempat (ORS geocoding), opsional `lat`/`lon` sebagai fokus |
+| GET `/api/places/autocomplete?q=` | Login | Saran saat mengetik (ORS autocomplete untuk teks setengah jadi, minimal 3 huruf), maks. 5, bentuk sama dengan search, cache 5 menit |
 | POST `/api/routes/evaluate` | Publik (round trip: Plus) | `origin`, `destination`, `mode` (`driving`/`foot`), `preference`, `depart_at`, `round_trip` opsional (foot) |
 | GET `/api/road-risks?lat&lon&radius&at` | Token RUAS atau `X-API-Key` (`risk:read`) | Risk API; kuota API key hanya terpotong untuk request yang valid |
-| GET/POST/DELETE `/api/saved-routes` | Login | Gratis 1 rute, Plus 10 (batas di `billing/constants.py`); hanya milik sendiri |
-| GET `/api/alerts` | Login, Plus | Dihitung saat diminta: rute tersimpan dengan risiko Sedang/Tinggi |
-| POST `/api/running/assess` | Login | Risiko area (radius setengah jarak rata-rata) pada jam lari, jam lain di hari yang sama yang lebih rendah risikonya, dan rute melingkar foot-walking untuk Plus |
+| GET/POST/DELETE `/api/saved-routes` | USER | Gratis 1 rute, Plus 10 (batas di `billing/constants.py`); hanya milik sendiri |
+| GET `/api/alerts` | USER, Plus | Dihitung saat diminta: rute tersimpan dengan risiko Sedang/Tinggi |
+| POST `/api/running/assess` | USER | Risiko area (radius setengah jarak rata-rata) pada jam lari, jam lain di hari yang sama yang lebih rendah risikonya, dan rute melingkar foot-walking untuk Plus |
 
 Keluaran per rute: `eta_seconds`, `distance_meters`, `risk_score`, `risk_level`, kejadian yang dilewati beserta statusnya, `reasons`, dan `data_updated_at` (waktu evaluasi kejadian, pengambilan cuaca, dan pengambilan banjir).
 

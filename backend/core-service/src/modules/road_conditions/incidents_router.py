@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import UUID4
 
 from src.middleware.errors import ErrorResponse
-from src.modules.identity.dependencies import CurrentUser, OptionalUser, require_roles
+from src.modules.identity.dependencies import USER_ONLY, CurrentUser, OptionalUser, require_roles
 from src.modules.identity.models import Role
 
 from .constants import ACTIVE_STATUSES
@@ -21,7 +21,7 @@ from .models import (
     IncidentType,
     Reporter,
 )
-from .queries import Area, Limit, Offset, area, raise_for
+from .queries import Area, Limit, Offset, area, raise_for, require_witness
 from .router import Service
 
 router = APIRouter(prefix="/incidents", tags=["Incidents"])
@@ -54,7 +54,8 @@ def list_incidents(
 @router.get("/{incident_id}", responses={status: {"model": ErrorResponse} for status in (401, 404)})
 def get_incident(incident_id: UUID4, request: Request, service: Service, user: OptionalUser) -> IncidentDetail:
     """One incident with its reports. Reporter identity (display name, tier, refuted ratio) is
-    added only for ADMIN requests; public and USER responses never identify reporters."""
+    added only for ADMIN requests; public and USER responses never identify reporters. With an
+    access token, `is_mine` marks the caller's own reports."""
     incident = service.get_incident(incident_id, user.id if user else None)
     if incident is None:
         raise HTTPException(404, "Incident not found.")
@@ -70,21 +71,27 @@ def get_incident(incident_id: UUID4, request: Request, service: Service, user: O
     reports = [IncidentReport(
         id=row["id"], created_at=row["created_at"], severity=row["severity"], description=row["description"],
         has_photo=False, reporter=reporters.get(row["owner_id"]),
+        is_mine=user is not None and row["owner_id"] == str(user.id),
     ) for row in rows]
     return IncidentDetail(**incident.model_dump(), reports=reports)
 
 
 @router.post(
     "/{incident_id}/confirmations",
-    dependencies=[Depends(require_roles(Role.USER, Role.ADMIN))],
+    dependencies=[USER_ONLY],
     responses={status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 422, 429)},
 )
 def confirm_incident(incident_id: UUID4, payload: ConfirmationCreate, service: Service, user: CurrentUser) -> Incident:
     """Say whether the incident is still happening ("ongoing") or over ("cleared").
 
-    One confirmation per account per incident; sending again replaces it. Accounts that
-    reported the incident cannot confirm it. Limited to 30 per hour.
+    USER accounts only, from within 300 m of the incident (GPS fix in `position`, plus its
+    accuracy; not stored). One confirmation per account per incident; sending again replaces it.
+    Accounts that reported the incident cannot confirm it. Limited to 30 per hour.
     """
+    incident = service.get_incident(incident_id, user.id)
+    if incident is None:
+        raise HTTPException(404, "Incident not found.")
+    require_witness(payload.position, incident.latitude, incident.longitude)
     result = service.confirm(incident_id, user.id, payload.state)
     raise_for(result)
     return result.value

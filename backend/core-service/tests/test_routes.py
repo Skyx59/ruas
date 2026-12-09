@@ -51,7 +51,7 @@ class FakeOrs:
 
     def __call__(self, method, url, params=None, body=None, headers=None):
         self.calls.append(SimpleNamespace(method=method, url=url, params=params, body=body, headers=headers))
-        if "/search" in url:
+        if "/search" in url or "/autocomplete" in url:
             return self.places
         response = self.direction_responses[min(len(self.directions_calls()) - 1, len(self.direction_responses) - 1)]
         if isinstance(response, Exception):
@@ -108,7 +108,9 @@ def world(settings, make_user):
 
         def report(user, lat, lon, kind="traffic", severity="medium"):
             response = client.post("/api/road-reports", json={"latitude": lat, "longitude": lon, "description": "Uji rute",
-                                                              "incident_type": kind, "severity": severity}, headers=user.headers)
+                                                              "incident_type": kind, "severity": severity,
+                                                              "position": {"latitude": lat, "longitude": lon, "accuracy_meters": 10}},
+                                 headers=user.headers)
             assert response.status_code == 201, response.json()
             return response.json()
 
@@ -338,6 +340,41 @@ def test_place_search_uses_pelias_with_indonesia_boundary(world):
     assert call.params == {"text": "Stasiun Bandung", "boundary.country": "IDN", "size": 5, "focus.point.lat": A[0], "focus.point.lon": A[1]}
     assert call.headers == {"Authorization": "test-ors-key"}
     assert world.client.get("/api/places/search", params={"q": "x"}, headers=user.headers).status_code == 422
+
+
+def test_place_autocomplete_uses_pelias_autocomplete_for_partial_text(world):
+    user = world.account("warga")
+    many = world.ors.places["features"] * 8
+    world.ors.places = {"type": "FeatureCollection", "features": many}
+    places = world.client.get("/api/places/autocomplete", params={"q": "Stasiun Band", "lat": A[0], "lon": A[1]}, headers=user.headers)
+    assert places.status_code == 200 and len(places.json()) == 5  # same count as search
+    call = world.ors.calls[-1]
+    assert call.url == "https://api.heigit.org/pelias/v1/autocomplete"
+    assert call.params == {"text": "Stasiun Band", "boundary.country": "IDN", "focus.point.lat": A[0], "focus.point.lon": A[1]}
+    calls = len(world.ors.calls)
+    world.client.get("/api/places/autocomplete", params={"q": "Stasiun Band", "lat": A[0], "lon": A[1]}, headers=user.headers)
+    assert len(world.ors.calls) == calls  # cached for 5 minutes
+    assert world.client.get("/api/places/autocomplete", params={"q": "St"}, headers=user.headers).status_code == 422
+    assert world.client.get("/api/places/autocomplete", params={"q": "Stasiun"}).status_code == 401
+
+
+def test_admin_accounts_cannot_use_personal_route_features(world):
+    admin = world.account("mod.admin", Role.ADMIN)
+    run = {"latitude": A[0], "longitude": A[1], "start_at": datetime.now(UTC).isoformat(), "average_distance_meters": 5000, "pace_minutes_per_km": 7}
+    for method, path, body in [
+        ("GET", "/api/saved-routes", None),
+        ("POST", "/api/saved-routes", {"name": "Kantor", "origin": {"latitude": A[0], "longitude": A[1]},
+                                       "destination": {"latitude": B[0], "longitude": B[1]}, "mode": "driving"}),
+        ("DELETE", "/api/saved-routes/3fa85f64-5717-4562-b3fc-2c963f66afa6", None),
+        ("GET", "/api/alerts", None),
+        ("POST", "/api/running/assess", run),
+    ]:
+        response = world.client.request(method, path, json=body, headers=admin.headers)
+        assert response.status_code == 403, path
+        assert "moderation only" in response.json()["error"]["message"]
+    # Public route evaluation stays open to them, for moderation context.
+    assert world.client.post("/api/routes/evaluate", json={"origin": {"latitude": A[0], "longitude": A[1]},
+                             "destination": {"latitude": B[0], "longitude": B[1]}, "mode": "driving"}, headers=admin.headers).status_code == 200
 
 
 def test_road_risk_accepts_a_token_or_a_risk_api_key(world):

@@ -18,6 +18,15 @@ INCIDENT_TTL = {
 
 MAX_INCIDENT_TTL = max(INCIDENT_TTL.values())
 
+# Saksi di lokasi: melapor dan mengonfirmasi hanya dari dekat kejadian (nilai awal usulan)
+WITNESS_RADIUS_METERS = 300
+"""Jarak terjauh posisi GPS pelapor ke titik kejadian, ditambah akurasi GPS-nya."""
+MAX_POSITION_ACCURACY_METERS = 100
+"""Fix GPS dengan akurasi lebih buruk dari ini ditolak; sekaligus batas toleransi jarak."""
+MAX_POSITION_AGE_SECONDS = 120
+"""Umur fix GPS terlama. Diperiksa aplikasi sebelum mengirim; server tidak bisa memastikan
+waktu yang dikirim ponsel."""
+
 # Ambang status (dicek berurutan; lihat status.py)
 DISPUTE_MIN_WEIGHT_EACH_SIDE = 3
 RESOLVE_MIN_ACCOUNTS = 2

@@ -20,6 +20,8 @@ function fakeSession() {
   };
 }
 
+const witness = { coordinate: { latitude: -6.9005, longitude: 107.6 }, accuracy: 12 };
+
 function fakeClient(routes) {
   return {
     configured: true,
@@ -34,10 +36,14 @@ function fakeClient(routes) {
 describe('pemetaan respons RUAS v1.0.0', () => {
   test('kejadian dipetakan ke istilah Indonesia tanpa menghitung ulang status', () => {
     expect(incidentFrom(incident)).toMatchObject({
-      typeLabel: 'Banjir', severityLabel: 'Sedang', status: 'unconfirmed', statusLabel: 'Belum terkonfirmasi', statusTone: 'warning',
+      typeLabel: 'Banjir', severityLabel: 'Sedang', status: 'unconfirmed', statusLabel: 'Belum terkonfirmasi', statusTone: 'neutral', statusIcon: null,
       active: true, reportCount: 2, ongoingWeight: 2.5, canConfirm: false, coordinate: { latitude: -6.91, longitude: 107.61 },
     });
-    expect(incidentFrom({ ...incident, status: 'expired' }).active).toBe(false);
+    expect(incidentFrom({ ...incident, status: 'expired' })).toMatchObject({ active: false, statusTone: 'muted', statusIcon: 'clock' });
+    // Hijau tidak dipakai untuk status kejadian: di RUAS hijau berarti aman.
+    expect(incidentFrom({ ...incident, status: 'verified' })).toMatchObject({ statusTone: 'primarySolid', statusIcon: 'check' });
+    expect(incidentFrom({ ...incident, status: 'resolved' })).toMatchObject({ statusTone: 'muted', statusIcon: 'check' });
+    expect(incidentFrom({ ...incident, status: 'disputed' }).statusTone).toBe('warning');
     expect(() => incidentFrom({ id: 'x' })).toThrow('tidak valid');
   });
 
@@ -174,18 +180,68 @@ describe('createRuasApi', () => {
   test('laporan dikirim dengan istilah API dan respons memuat incident_id', async () => {
     const client = fakeClient({
       'POST /road-reports': options => {
-        expect(options.json).toEqual({ latitude: -6.9, longitude: 107.6, location_label: 'Jl. Dipatiukur', description: 'Air setinggi mata kaki', incident_type: 'flood', severity: 'medium' });
+        expect(options.json).toEqual({ latitude: -6.9, longitude: 107.6, location_label: 'Jl. Dipatiukur', description: 'Air setinggi mata kaki', incident_type: 'flood', severity: 'medium',
+          position: { latitude: -6.9005, longitude: 107.6, accuracy_meters: 12 } });
         expect(options.headers.Authorization).toBe('Bearer token');
         return { id: 'r-1', latitude: -6.9, longitude: 107.6, description: 'Air setinggi mata kaki', incident_type: 'flood', severity: 'medium', location_label: 'Jl. Dipatiukur', created_at: '2026-12-04T08:00:00Z', incident_id: incident.id, incident_status: 'unconfirmed' };
       },
     });
-    const report = await createRuasApi({ client, session: fakeSession() }).createReport({ location: { label: 'Jl. Dipatiukur', coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: ' Air setinggi mata kaki ' });
+    const report = await createRuasApi({ client, session: fakeSession() }).createReport({ location: { label: 'Jl. Dipatiukur', coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: ' Air setinggi mata kaki ', position: witness });
     expect(report).toMatchObject({ incidentId: incident.id, incidentStatusLabel: 'Belum terkonfirmasi' });
   });
 
+  test('laporan tanpa posisi GPS pengirim ditolak sebelum dikirim', async () => {
+    const client = fakeClient({});
+    await expect(createRuasApi({ client, session: fakeSession() }).createReport({ location: { coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: 'x' })).rejects.toThrow('Posisi GPS');
+    expect(client.request).not.toHaveBeenCalled();
+  });
+
+  test('penolakan aturan saksi (422 pada position) dijelaskan dengan jarak dan radius', async () => {
+    const tooFar = Object.assign(new Error('x'), { status: 422, issues: [{ field: ['body', 'position'], message: 'You are 1250 m from the incident; reports and confirmations are accepted within 300 m plus GPS accuracy.' }] });
+    const vague = Object.assign(new Error('x'), { status: 422, issues: [{ field: ['body', 'position', 'accuracy_meters'], message: 'less than or equal to 100' }] });
+    const api = createRuasApi({ client: fakeClient({ 'POST /road-reports': () => { throw tooFar; }, [`POST /incidents/${incident.id}/confirmations`]: () => { throw vague; } }), session: fakeSession() });
+    await expect(api.createReport({ location: { coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: 'x', position: witness })).rejects.toThrow('Anda berjarak 1250 m dari titik kejadian. Laporan dan konfirmasi hanya diterima dalam 300 m.');
+    await expect(api.confirmIncident(incident.id, 'ongoing', witness)).rejects.toThrow('Akurasi GPS terlalu rendah');
+  });
+
+  test('akun admin yang ditolak (403 moderation only) mendapat pesan moderasi', async () => {
+    const refused = Object.assign(new Error('x'), { status: 403, serverMessage: 'Admin accounts are for moderation only. Use a user account for this feature.' });
+    const api = createRuasApi({ client: fakeClient({ 'POST /road-reports': () => { throw refused; }, 'POST /subscriptions/checkout': () => { throw refused; } }), session: fakeSession() });
+    await expect(api.createReport({ location: { coordinate: { latitude: -6.9, longitude: 107.6 } }, type: 'flood', severity: 'medium', description: 'x', position: witness })).rejects.toThrow('Akun admin khusus moderasi');
+    await expect(api.checkout()).rejects.toThrow('Akun admin khusus moderasi');
+  });
+
+  test('aturan saksi dan saran tempat diambil dari server', async () => {
+    const signal = new AbortController().signal;
+    const client = fakeClient({
+      'GET /road-reports/rules': { radius_meters: 300, max_accuracy_meters: 100, max_age_seconds: 120 },
+      'GET /places/autocomplete': options => {
+        expect(options.query).toEqual({ q: 'Stasiun Band', lat: -6.9, lon: 107.6 });
+        expect(options.signal).toBe(signal);
+        return [{ label: 'Stasiun Bandung', latitude: -6.9147, longitude: 107.6026 }];
+      },
+    });
+    const api = createRuasApi({ client, session: fakeSession() });
+    await expect(api.witnessRules()).resolves.toEqual({ radiusMeters: 300, maxAccuracyMeters: 100, maxAgeSeconds: 120 });
+    await expect(api.autocompletePlaces(' Stasiun Band ', { latitude: -6.9, longitude: 107.6 }, signal)).resolves.toEqual([
+      { label: 'Stasiun Bandung', coordinate: { latitude: -6.9147, longitude: 107.6026 }, source: 'search' },
+    ]);
+  });
+
+  test('laporan milik sendiri ditandai tanpa membuka identitas pelapor lain', () => {
+    const detail = incidentDetailFrom({ ...incident, reports: [
+      { id: 'a', created_at: '2026-12-04T08:00:00Z', severity: 'medium', description: 'x', has_photo: false, reporter: null, is_mine: true },
+      { id: 'b', created_at: '2026-12-04T08:05:00Z', severity: 'low', description: 'y', has_photo: false, reporter: null, is_mine: false },
+    ] });
+    expect(detail.reports.map(item => [item.isMine, item.reporter])).toEqual([[true, null], [false, null]]);
+  });
+
   test('konfirmasi oleh pelapor sendiri (403) dijelaskan ke pengguna', async () => {
-    const client = fakeClient({ [`POST /incidents/${incident.id}/confirmations`]: () => { throw Object.assign(new Error('x'), { status: 403 }); } });
-    await expect(createRuasApi({ client, session: fakeSession() }).confirmIncident(incident.id, 'ongoing')).rejects.toThrow('ikut melaporkan');
+    const client = fakeClient({ [`POST /incidents/${incident.id}/confirmations`]: options => {
+      expect(options.json).toEqual({ state: 'ongoing', position: { latitude: -6.9005, longitude: 107.6, accuracy_meters: 12 } });
+      throw Object.assign(new Error('x'), { status: 403 });
+    } });
+    await expect(createRuasApi({ client, session: fakeSession() }).confirmIncident(incident.id, 'ongoing', witness)).rejects.toThrow('ikut melaporkan');
   });
 
   test('daftar kejadian publik tidak mengirim token bila belum masuk', async () => {

@@ -51,7 +51,7 @@ export default function RootNavigator() {
     <NavigationContainer theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: theme.colors.primary, background: theme.colors.background, card: theme.colors.surface, text: theme.colors.text, border: theme.colors.border } }}>
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
         {inApp ? <>
-          <Stack.Screen name="MainTabs" component={MainTabs} />
+          <Stack.Screen name="MainTabs" component={MainTabs} options={{ animation: 'fade' }} />
           <Stack.Screen name="RekomendasiRute" component={RouteRecommendationScreen} />
           <Stack.Screen name="DetailKejadian" component={IncidentDetailScreen} />
           <Stack.Screen name="PilihLokasi" component={MapScreen} options={{ presentation: 'modal', gestureEnabled: true }} />
@@ -69,7 +69,9 @@ export default function RootNavigator() {
             mempertahankan route Login saat gerbang terbuka, sehingga pengguna tertahan di Login setelah
             berhasil masuk. Kunci baru membuang route itu dan stack mulai dari layar pertama (MainTabs). */}
         <Stack.Group navigationKey={inApp ? 'app' : 'auth'}>
-          <Stack.Screen name="Login" component={LoginScreen} />
+          {/* Saat gerbang berganti (masuk, keluar, sesi kedaluwarsa) MainTabs atau Login memudar masuk,
+              bukan didorong dari samping. Tamu yang membuka Login dari dalam aplikasi tetap memakai animasi bawaan. */}
+          <Stack.Screen name="Login" component={LoginScreen} options={inApp ? undefined : { animation: 'fade' }} />
           <Stack.Screen name="Registrasi" component={RegisterScreen} />
         </Stack.Group>
       </Stack.Navigator>

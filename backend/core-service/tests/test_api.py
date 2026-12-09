@@ -13,6 +13,7 @@ REPORTS = "/api/road-reports"
 SAMPLE = {
     "latitude": -6.89, "longitude": 107.61, "description": "Genangan di tepi jalan",
     "incident_type": "flood", "severity": "medium",
+    "position": {"latitude": -6.89, "longitude": 107.61, "accuracy_meters": 10},
 }
 
 
@@ -28,7 +29,7 @@ def test_create_read_and_persist_across_app_instances(settings, make_user, authe
         response = client.post(REPORTS, json=SAMPLE, headers=authenticate(client))
         assert response.status_code == 201
         report = response.json()
-        assert {key: report[key] for key in SAMPLE} == SAMPLE
+        assert {key: report[key] for key in SAMPLE if key != "position"} == {key: value for key, value in SAMPLE.items() if key != "position"}
         assert UUID(report["id"]).version == 4
         assert datetime.fromisoformat(report["created_at"]).tzinfo == UTC
         assert response.headers["Location"] == f"{REPORTS}/{report['id']}"
@@ -76,7 +77,8 @@ def test_invalid_reports_are_rejected(client, payload, field):
 
 
 def test_boundary_coordinates_are_accepted(client):
-    response = client.post(REPORTS, json={**SAMPLE, "latitude": -90, "longitude": 180})
+    response = client.post(REPORTS, json={**SAMPLE, "latitude": -90, "longitude": 180,
+                                          "position": {"latitude": -90, "longitude": 180, "accuracy_meters": 10}})
     assert response.status_code == 201
 
 

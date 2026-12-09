@@ -2,36 +2,79 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Card, Chips, Feedback, Field, Header, Icon, IconButton, Screen, TextLink, layout } from '../components/ui';
 import { ErrorState, LoadingState } from '../components/states';
-import { IncidentSheet } from '../components/incidents';
+import { IncidentSheet, typeVisuals } from '../components/incidents';
 import LiveMap from '../components/LiveMap';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
+import { useWitnessRules } from '../hooks/useWitnessRules';
 import { ruas } from '../services';
 import { incidentTypes } from '../services/ruasAdapter';
 import { describeLocation, getDeviceLocation } from '../services/deviceLocation';
 import { isCoordinate } from '../utils/validation';
+import { distanceMeters } from '../utils/geo';
+import { formatDistance } from '../utils/format';
 import { theme } from '../theme';
 
 const MAP_RADIUS_METERS = 10000;
 const filters = [{ value: 'all', label: 'Semua' }, ...incidentTypes.map(type => ({ value: type.value, label: type.filter }))];
-const legend = [['Banjir', '#F2C14E'], ['Macet', theme.colors.danger], ['Hambatan', '#C77D16']];
+const legend = incidentTypes.map(type => [type.filter, typeVisuals[type.value].marker]);
+const AUTOCOMPLETE_MIN = 3;
+const AUTOCOMPLETE_DELAY_MS = 400;
 const selectionTitles = { origin: 'Pilih Asal', destination: 'Pilih Tujuan', report: 'Lokasi Kejadian', run: 'Titik Mulai Lari' };
 
-/** Mode pilih lokasi: cari tempat (RUAS /places/search), ketuk peta, atau GPS. */
+/**
+ * Mode pilih lokasi: cari tempat (saran saat mengetik dari /places/autocomplete, atau cari penuh
+ * dengan Enter lewat /places/search), ketuk peta, atau GPS. Hasil pencarian tampil sebagai titik
+ * pratinjau di peta. Untuk lokasi laporan, titik dibatasi radius saksi dari posisi pengguna.
+ */
 function LocationPicker({ navigation, route }) {
   const { trip, updateTrip, reportLocation, setReportLocation, runLocation, setRunLocation, signedIn, deviceLocation } = useAppContext();
   const selection = route.params.selection;
+  const searchable = selection !== 'report' && selection !== 'run';
   const initial = selection === 'report' ? reportLocation : selection === 'run' ? runLocation : trip[selection];
   const [point, setPoint] = useState(isCoordinate(initial?.coordinate) ? initial : null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [pickMessage, setPickMessage] = useState('');
   const version = useRef(0);
+  const searchVersion = useRef(0);
   const search = useAction();
   const gps = useAction();
+  const rules = useWitnessRules();
+  // Lingkaran batas lokasi laporan: radius saksi dari posisi pengguna (bila keduanya diketahui).
+  const witnessArea = selection === 'report' && deviceLocation?.coordinate && rules.data?.radiusMeters
+    ? { center: deviceLocation.coordinate, radius: rules.data.radiusMeters } : null;
+
+  // Saran saat mengetik: tunggu jeda singkat, batalkan permintaan lama, tampilkan hanya hasil ketikan terakhir.
+  useEffect(() => {
+    if (!searchable || !signedIn) return undefined;
+    const text = query.trim();
+    const current = ++searchVersion.current;
+    if (text.length < AUTOCOMPLETE_MIN) { setResults(null); setSuggesting(false); return undefined; }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setSuggesting(true);
+      ruas.autocompletePlaces(text, deviceLocation?.coordinate, controller.signal)
+        .then(places => { if (current === searchVersion.current) { setResults(places); search.setMessage(places.length ? '' : 'Belum ada tempat yang cocok. Lanjutkan mengetik atau tekan cari.'); } })
+        .catch(error => { if (current === searchVersion.current && error?.name !== 'AbortError') search.setMessage(error.message); })
+        .finally(() => { if (current === searchVersion.current) setSuggesting(false); });
+    }, AUTOCOMPLETE_DELAY_MS);
+    return () => { clearTimeout(timer); controller.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, searchable, signedIn]);
 
   function pick(next) {
     if (!isCoordinate(next?.coordinate)) return;
+    if (witnessArea) {
+      const away = distanceMeters(witnessArea.center, next.coordinate);
+      if (away > witnessArea.radius + Math.min(deviceLocation.accuracy ?? 0, rules.data.maxAccuracyMeters)) {
+        setPickMessage(`Titik ini ${formatDistance(away)} dari posisi Anda. Laporan hanya bisa untuk kejadian dalam ${formatDistance(witnessArea.radius)} dari Anda.`);
+        return;
+      }
+    }
+    setPickMessage('');
     const current = ++version.current;
     setPoint(next.source === 'map' ? { ...next, label: 'Titik yang dipilih' } : next);
     if (next.source === 'map') describeLocation(next.coordinate).then(label => { if (current === version.current) setPoint({ ...next, label }); });
@@ -39,6 +82,8 @@ function LocationPicker({ navigation, route }) {
 
   function find() {
     if (query.trim().length < 2) return search.setMessage('Ketik minimal 2 huruf, contoh: Stasiun Bandung.');
+    searchVersion.current += 1; // hasil saran yang masih berjalan tidak boleh menimpa hasil cari penuh
+    setSuggesting(false);
     search.run(() => ruas.searchPlaces(query, deviceLocation?.coordinate), places => {
       setResults(places);
       if (!places.length) search.setMessage('Tempat tidak ditemukan. Coba nama lain atau ketuk peta.');
@@ -55,18 +100,24 @@ function LocationPicker({ navigation, route }) {
   }
 
   return <Screen scroll={false} contentStyle={{ gap: 10, paddingBottom: 12 }}>
-    <Header navigation={navigation} title={selectionTitles[selection] || 'Pilih Lokasi'} subtitle="Cari tempat, ketuk peta, atau gunakan GPS" />
-    {selection !== 'report' && selection !== 'run' && <>
-      <Field placeholder="Contoh: Stasiun Bandung" icon="search" value={query} onChangeText={setQuery} onSubmitEditing={find} returnKeyType="search" autoCorrect={false} />
+    <Header navigation={navigation} title={selectionTitles[selection] || 'Pilih Lokasi'} subtitle={searchable ? 'Cari tempat, ketuk peta, atau gunakan GPS' : 'Ketuk peta atau gunakan GPS'} />
+    {searchable && <>
+      <Field placeholder="Contoh: Stasiun Bandung" icon="search" value={query} onChangeText={setQuery} onSubmitEditing={find} returnKeyType="search" autoCorrect={false}
+        autoFocus={route.params.search === true} />
       {!signedIn && <AppText variant="tiny" color={theme.colors.muted}>Pencarian tempat memerlukan akun RUAS. Anda tetap bisa mengetuk peta atau memakai GPS.</AppText>}
-      {search.busy && <AppText variant="caption" color={theme.colors.muted}>Mencari tempat…</AppText>}
-      <Feedback message={search.message} />
+      {(search.busy || suggesting) && <AppText variant="caption" color={theme.colors.muted}>Mencari tempat…</AppText>}
+      <Feedback message={search.message} neutral={!search.busy && results?.length === 0} />
       {results?.length > 0 && <Card style={{ padding: 6, gap: 0, maxHeight: 190 }}>{results.slice(0, 5).map((place, index) => <Pressable key={`${place.label}-${index}`} accessibilityRole="button" onPress={() => { pick(place); setResults(null); }} style={[layout.row, { padding: 10 }]}>
         <Icon name="map-pin" size={16} color={theme.colors.muted} /><AppText variant="caption" numberOfLines={2} style={layout.flex}>{place.label}</AppText>
       </Pressable>)}</Card>}
     </>}
+    {selection === 'report' && <AppText variant="tiny" color={theme.colors.muted}>
+      {witnessArea ? `Lingkaran menandai ${formatDistance(witnessArea.radius)} dari posisi Anda: laporan hanya untuk kejadian yang Anda lihat langsung.` : 'Laporan hanya untuk kejadian di dekat Anda. Posisi GPS diperiksa saat laporan dikirim.'}
+    </AppText>}
+    <Feedback message={pickMessage} />
     <View style={{ flex: 1, minHeight: 200, marginHorizontal: -16 }}>
-      <LiveMap height="100%" points={selection === 'origin' || selection === 'destination' ? [trip.origin, trip.destination].filter(item => item !== initial) : []} selectedPoint={point} onPick={pick} />
+      <LiveMap height="100%" points={selection === 'origin' || selection === 'destination' ? [trip.origin, trip.destination].filter(item => item !== initial) : []} selectedPoint={point} onPick={pick}
+        previews={results?.slice(0, 5) || []} onPickPreview={place => { pick(place); setResults(null); }} circle={witnessArea} />
     </View>
     <Card style={{ gap: 10, padding: 12 }}>
       <View style={layout.between}><AppText variant="label" style={layout.flex} numberOfLines={2}>{point?.label || 'Belum ada lokasi dipilih'}</AppText>

@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import UUID4
 
 from src.middleware.errors import ErrorResponse
-from src.modules.identity.dependencies import CurrentUser, require_roles
+from src.modules.identity.dependencies import USER_ONLY, CurrentUser, require_roles
 from src.modules.identity.models import Role
 
-from .models import IncidentType, ReportCreate, ReportModeration, ReportPage, RoadReport
-from .queries import Area, Limit, Offset, area, raise_for
+from .models import WITNESS_RULES, IncidentType, ReportCreate, ReportModeration, ReportPage, RoadReport, WitnessRules
+from .queries import Area, Limit, Offset, area, raise_for, require_witness
 from .service import RoadConditionService
 
 router = APIRouter(prefix="/road-reports", tags=["Road reports"])
@@ -25,9 +25,9 @@ Service = Annotated[RoadConditionService, Depends(get_service)]
 @router.post(
     "",
     status_code=201,
-    dependencies=[Depends(require_roles(Role.USER, Role.ADMIN))],
+    dependencies=[USER_ONLY],
     responses={
-        **{status: {"model": ErrorResponse} for status in (401, 403, 429)},
+        **{status: {"model": ErrorResponse} for status in (401, 403, 422, 429)},
         201: {
             "headers": {
                 "Location": {"schema": {"type": "string"}, "description": "Path of the created report"},
@@ -38,8 +38,11 @@ Service = Annotated[RoadConditionService, Depends(get_service)]
     },
 )
 def create_report(payload: ReportCreate, response: Response, service: Service, user: CurrentUser) -> RoadReport:
-    """Submit a report. It joins the nearest active incident of the same type within 150 m,
-    or starts a new incident; `incident_id` names it."""
+    """Submit a report (USER accounts; ADMIN accounts only moderate). The reporter's GPS fix in
+    `position` must be within 300 m of the report point plus its accuracy, and is not stored.
+    The report joins the nearest active incident of the same type within 150 m, or starts a new
+    incident; `incident_id` names it."""
+    require_witness(payload.position, payload.latitude, payload.longitude)
     result = service.create_report(user.id, payload)
     if result.limit is not None:
         response.headers["RateLimit-Limit"] = str(result.limit)
@@ -67,6 +70,12 @@ def list_reports(
         incident_type=type, since=since,
     )
     return ReportPage(items=items, limit=limit, offset=offset)
+
+
+@router.get("/rules")
+def witness_rules() -> WitnessRules:
+    """How near a sender must be to report or confirm, so the app can guide them before sending."""
+    return WITNESS_RULES
 
 
 @router.get("/mine", responses={401: {"model": ErrorResponse}})

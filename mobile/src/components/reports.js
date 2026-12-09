@@ -1,26 +1,26 @@
 import { View } from 'react-native';
 import { theme } from '../theme';
 import { formatNumber, formatTime, initials, relativeTime } from '../utils/format';
+import { tierTones } from '../services/ruasAdapter';
 import { AppText, Avatar, Badge, Card, Icon, layout } from './ui';
 
-const levelTones = { baru: 'muted', tersertifikasi: 'primary', terpercaya: 'success' };
-
 /**
- * Laporan di dalam satu kejadian. Untuk publik dan USER tanpa identitas pelapor; untuk ADMIN
- * server menyertakan `reporter` (nama akun, tingkat, rasio terbantah).
+ * Laporan di dalam satu kejadian. Untuk publik dan USER tanpa identitas pelapor ("Warga n"), kecuali
+ * laporan milik sendiri yang ditandai "Anda" (`isMine`); untuk ADMIN server menyertakan `reporter`
+ * (nama akun, tingkat, rasio terbantah).
  */
 export function IncidentReports({ reports, refutedWarning, renderActions }) {
   if (!reports?.length) return <AppText variant="caption" color={theme.colors.muted}>Belum ada laporan yang bisa ditampilkan.</AppText>;
   return <Card style={{ gap: 0, paddingVertical: 4 }}>{reports.map((report, index) => {
     const reporter = report.reporter;
-    const name = reporter ? reporter.displayName || `Akun ${reporter.id.slice(0, 4)}` : `Warga ${index + 1}`;
+    const name = reporter ? reporter.displayName || `Akun ${reporter.id.slice(0, 4)}` : report.isMine ? 'Anda' : `Warga ${index + 1}`;
     const risky = reporter && refutedWarning != null && reporter.refutedRatio >= refutedWarning;
     return <View key={report.id} style={[layout.row, { alignItems: 'flex-start', paddingVertical: 12 }, index < reports.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.colors.border }]}>
-      <Avatar label={reporter ? initials(name) : String(index + 1)} size={34} tone={risky ? 'warning' : 'primary'} />
+      <Avatar label={reporter ? initials(name) : report.isMine ? 'A' : String(index + 1)} size={34} tone={risky ? 'warning' : report.isMine ? 'dark' : 'primary'} />
       <View style={[layout.flex, { gap: 3 }]}>
         <View style={[layout.row, { gap: 6, flexWrap: 'wrap' }]}>
           <AppText variant="label">{name}</AppText>
-          {reporter && <Badge tone={levelTones[reporter.level]}>{reporter.levelLabel}</Badge>}
+          {reporter && <Badge tone={tierTones[reporter.level]}>{reporter.levelLabel}</Badge>}
           <AppText variant="tiny" color={theme.colors.muted}>{reporter ? formatTime(report.createdAt) : relativeTime(report.createdAt)}</AppText>
         </View>
         <AppText variant="caption" color={theme.colors.text}>{report.description}</AppText>
