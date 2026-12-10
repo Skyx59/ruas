@@ -8,7 +8,7 @@ Ringkasan untuk anggota kelompok dan mitra tentang apa yang dipakai aplikasi mob
 | --- | --- | --- | --- |
 | Core RUAS | `EXPO_PUBLIC_RUAS_API_BASE_URL` | Bearer RUAS, refresh token hanya di memori (login setiap aplikasi dibuka) | Semua endpoint v1.0.0 dipakai |
 | Layanan integrasi | `EXPO_PUBLIC_INTEGRATION_API_BASE_URL` | Bearer RUAS yang sama | Terhubung; obrolan sertifikasi dengan murid AI [LumiSeal](lumiseal.md) |
-| TrainTracker | `EXPO_PUBLIC_TRAINTRACKER_API_BASE_URL` | Token TrainTracker milik pengguna di SecureStore | Terhubung ke `GET /partners/outdoor-profile` ([TrainTracker](traintracker.md)) |
+| TrainTracker | `EXPO_PUBLIC_TRAINTRACKER_API_BASE_URL` | Token TrainTracker milik pengguna, hanya di memori dan diputus saat keluar dari RUAS | Terhubung ke `GET /partners/outdoor-profile` ([TrainTracker](traintracker.md)) |
 | Google Maps (Android) | `GOOGLE_MAPS_ANDROID_API_KEY`, dibaca `app.config.js` saat build | Key dibatasi package dan SHA-1 | Perlu diisi operator build; package ID final belum ditentukan |
 
 ## Aturan yang dipegang mobile

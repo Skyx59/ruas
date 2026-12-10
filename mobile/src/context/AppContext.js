@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { discardStoredRuasSession, onSessionExpired, ruas, trainTracker } from '../services';
+import { discardStoredSessions, onSessionExpired, ruas, trainTracker } from '../services';
 import { getDeviceLocation } from '../services/deviceLocation';
 
 export const AppContext = createContext(null);
@@ -71,6 +71,12 @@ export function AppProvider({ children }) {
     }).catch(() => {});
   }, []);
 
+  /** Memutus tautan TrainTracker milik sesi RUAS yang berakhir (keluar, sesi kedaluwarsa). */
+  const dropTrainTracker = useCallback(() => {
+    trainTracker.unlink().catch(() => {});
+    setTrainTrackerLinked(false);
+  }, []);
+
   const resetAccountState = useCallback(({ keepRoute = false } = {}) => {
     sessionVersion.current += 1;
     setAccount(null);
@@ -97,12 +103,12 @@ export function AppProvider({ children }) {
     (async () => {
       // Sesi tidak dipulihkan: aplikasi selalu dibuka di layar Masuk. Token dari versi lama dicabut dan
       // dihapus di latar belakang, sehingga layar Masuk tidak menunggu server.
-      discardStoredRuasSession().catch(() => {});
+      discardStoredSessions().catch(() => {});
       if (current) setAuthState('signedOut');
-      try { if (current) setTrainTrackerLinked(await trainTracker.isLinked()); } catch { /* SecureStore tidak tersedia */ }
     })();
     const unsubscribe = onSessionExpired(service => {
       if (service === 'ruas') {
+        dropTrainTracker();
         resetAccountState();
         setAuthState('signedOut');
         setSessionNotice('Sesi RUAS berakhir. Silakan masuk kembali.');
@@ -111,7 +117,7 @@ export function AppProvider({ children }) {
       }
     });
     return () => { current = false; unsubscribe(); };
-  }, [refreshProfile, resetAccountState]);
+  }, [refreshProfile, resetAccountState, dropTrainTracker]);
 
   const locate = useCallback(async () => {
     try {
@@ -156,6 +162,7 @@ export function AppProvider({ children }) {
     try {
       await ruas.logout();
     } finally {
+      dropTrainTracker();
       resetAccountState();
       setGuest(false);
       setAuthState('signedOut');
@@ -181,20 +188,22 @@ export function AppProvider({ children }) {
       setAccount(signedIn);
       refreshProfile().catch(() => {});
     } catch {
+      dropTrainTracker();
       resetAccountState();
       setAuthState('signedOut');
       setSessionNotice('Password berhasil diganti. Masuk lagi dengan password baru.');
     }
   }
 
-  async function linkTrainTracker(values) {
-    await trainTracker.link(values);
-    setTrainTrackerLinked(true);
-  }
-
+  /** Tautan TrainTracker milik sesi RUAS yang sedang berjalan; diputus saat sesi itu berakhir. */
   async function unlinkTrainTracker() {
     await trainTracker.unlink();
     setTrainTrackerLinked(false);
+  }
+
+  async function linkTrainTracker(values) {
+    await trainTracker.link(values);
+    setTrainTrackerLinked(true);
   }
 
   function updateTrip(key, point) {

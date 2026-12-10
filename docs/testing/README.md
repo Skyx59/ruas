@@ -51,7 +51,7 @@ LumiSeal di tes adalah tiruan tingkat HTTP Partner API `/v1` yang mengikuti kont
 | File | Cakupan |
 | --- | --- |
 | `apiClients.test.js` | Base URL dan path aman, query, form, multipart, 204, pemetaan error ke Bahasa Indonesia, `Retry-After`, `CONTRACT_UNAVAILABLE`, jaringan gagal, timeout |
-| `authSession.test.js` | Refresh satu proses untuk banyak 401 bersamaan, refresh sebelum kedaluwarsa, refresh ditolak menghapus sesi, jaringan gagal tidak menghapus sesi, pemulihan dari SecureStore |
+| `authSession.test.js` | Refresh satu proses untuk banyak 401 bersamaan, refresh sebelum kedaluwarsa, refresh ditolak menghapus sesi, jaringan gagal tidak menghapus sesi, sesi di memori hilang saat aplikasi dibuka ulang |
 | `ruasAdapter.test.js` | Pemetaan kejadian, rute, profil, laporan per kejadian dan `is_mine`, progres; auth; laporan dan konfirmasi dengan posisi GPS; pesan radius dan akurasi; rute tersimpan; moderasi spam dan blokir; antrean moderasi (diperdebatkan dan akun berisiko) |
 | `integrationClient.test.js` | Mulai sesi dengan token RUAS, pemetaan transkrip, penjelasan dikirim tanpa skor dari aplikasi, hasil memuat keputusan core dan masukan LumiSeal, respons tanpa transkrip ditolak |
 | `trainTracker.test.js` | Token login, `/partners/outdoor-profile` dengan contoh resmi, sesi luar ruangan berikutnya, jarak dan pace rata-rata, cache saat tidak terjangkau, pesan 429, tautkan dan putuskan |
@@ -98,7 +98,7 @@ Kolom "Perangkat" diisi saat uji di HP dengan APK (Fase 2).
 
 ## Belum diuji
 
-- Aplikasi di perangkat fisik dengan APK (GPS, peta native, kamera dan galeri, SecureStore, QR).
+- Aplikasi di perangkat fisik dengan APK (GPS, peta native, kamera dan galeri, QR).
 - Rute nyata dari openrouteservice: `ORS_API_KEY` belum diisi, sehingga endpoint rute diuji dengan tiruan dan secara langsung menjawab `503 CONTRACT_UNAVAILABLE`.
 - TrainTracker dengan akun nyata (adapter diuji dengan contoh resmi `/partners/outdoor-profile`).
 - Mitra memanggil API RUAS lewat API key di server production.

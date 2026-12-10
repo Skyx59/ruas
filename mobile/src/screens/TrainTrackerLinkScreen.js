@@ -34,7 +34,7 @@ export default function TrainTrackerLinkScreen({ navigation }) {
           {value.name && value.email ? <AppText variant="caption" color={theme.colors.muted}>{value.email}</AppText> : null}
         </Card>}
       </ResourceView>
-      <AppText variant="caption" color={theme.colors.muted}>Jika diputus, jadwal lari dari TrainTracker tidak lagi tampil di RUAS.</AppText>
+      <AppText variant="caption" color={theme.colors.muted}>Tautan berlaku selama Anda masuk di RUAS. Saat keluar atau menutup aplikasi, tautan diputus otomatis.</AppText>
     </Screen>;
   }
 

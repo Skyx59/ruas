@@ -108,7 +108,7 @@ Setiap layar data punya keadaan memuat, gagal dengan tombol Coba lagi dan kode e
 
 ### TrainTracker
 
-Dipanggil langsung dari ponsel dengan token milik pengguna. Password hanya dikirim ke TrainTracker, dan tokennya disimpan di SecureStore serta tidak pernah dikirim ke RUAS. Yang dikirim ke RUAS hanya titik mulai, jam, jarak rata-rata, dan pace.
+Dipanggil langsung dari ponsel dengan token milik pengguna. Password hanya dikirim ke TrainTracker. Token dan jadwalnya hanya ada di memori selama aplikasi berjalan, diputus saat pengguna keluar dari RUAS atau sesi RUAS berakhir, dan tidak pernah dikirim ke RUAS. Token lama dari versi sebelumnya dicabut dan dihapus saat aplikasi dibuka. Yang dikirim ke RUAS hanya titik mulai, jam, jarak rata-rata, dan pace.
 
 Kontrak dari OpenAPI TrainTracker 1.2.0 (dicek 9 Desember 2026): `POST /auth/login` dengan `{email, password}` mengembalikan `accessToken`, `refreshToken`, dan `expiresIn` (900 detik); `POST /auth/refresh` dan `POST /auth/logout` dengan `{refreshToken}`; login dibatasi 10 kali per 15 menit. Lari Aman memakai `GET /partners/outdoor-profile`, Open Host Service yang dibuat TrainTracker untuk RUAS: jadwal latihan luar ruangan, sesi berikutnya, dan ringkasan lari 30 hari (jarak rata-rata dan pace). Rincian di [docs/integration/traintracker.md](../docs/integration/traintracker.md).
 
@@ -142,4 +142,4 @@ Akun USER juga bisa dibuat sendiri dari layar Registrasi. Akun ADMIN hanya dibua
 npm test
 ```
 
-Jest mencakup client HTTP, refresh satu proses, adapter RUAS (termasuk antrean moderasi), klien sertifikasi, kompresi foto, validasi dan format, jarak aturan saksi, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, keyboard, SecureStore, dan kamera.
+Jest mencakup client HTTP, refresh satu proses, adapter RUAS (termasuk antrean moderasi), klien sertifikasi, kompresi foto, validasi dan format, jarak aturan saksi, serta pemetaan dan cache TrainTracker. Tes tidak menggantikan uji langsung di perangkat untuk GPS, peta, keyboard, dan kamera.

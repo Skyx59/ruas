@@ -5,11 +5,11 @@ TrainTracker adalah aplikasi latihan milik kelompok lain. RUAS membaca jadwal la
 ## Alur di RUAS
 
 1. Pengguna menautkan akun di layar Tautkan TrainTracker. Email dan password dikirim langsung dari ponsel ke TrainTracker, bukan ke RUAS.
-2. Token TrainTracker disimpan di SecureStore perangkat dan tidak pernah dikirim ke RUAS.
+2. Token TrainTracker hanya disimpan di memori selama aplikasi berjalan, diputus saat pengguna keluar dari RUAS, dan tidak pernah dikirim ke RUAS.
 3. Rute Saya memanggil `GET /partners/outdoor-profile?date=YYYY-MM-DD` dengan token itu. Ini Open Host Service yang dibuat TrainTracker untuk RUAS.
 4. Jadwal ditampilkan di Lari Aman. Di Detail Jadwal Lari, jarak rata-rata dan pace dari ringkasan lari 30 hari TrainTracker dipakai sebagai input penilaian.
 5. Yang dikirim ke RUAS hanya titik mulai (GPS atau dipilih di peta), jam mulai, jarak rata-rata, dan pace.
-6. Bila TrainTracker tidak bisa dihubungi, Rute Saya menampilkan jadwal dari cache terakhir beserta waktu pengambilannya.
+6. Bila TrainTracker tidak bisa dihubungi, Rute Saya menampilkan jadwal terakhir yang diambil selama aplikasi berjalan, beserta waktu pengambilannya.
 
 Hanya sesi lari yang dinilai risikonya. Olahraga luar ruangan lain (basket, futsal) ditampilkan dengan keterangan bahwa Lari Aman hanya menilai jadwal lari. RUAS tidak mengubah jadwal di TrainTracker: saran jam ditampilkan sebagai teks, dan pengguna mengubah jadwalnya di aplikasi TrainTracker.
 
