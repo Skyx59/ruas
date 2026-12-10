@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { onSessionExpired, ruas, trainTracker } from '../services';
+import { discardStoredRuasSession, onSessionExpired, ruas, trainTracker } from '../services';
 import { getDeviceLocation } from '../services/deviceLocation';
 
 export const AppContext = createContext(null);
@@ -32,6 +32,11 @@ export function AppProvider({ children }) {
   const [reportLocation, setReportLocation] = useState(null);
   const [runLocation, setRunLocation] = useState(null);
   const sessionVersion = useRef(0);
+  const accountId = useRef(null);
+  // Akun pemilik rute aktif. Karena login wajib setiap aplikasi dibuka, rute aktif dipertahankan bila
+  // yang masuk lagi adalah akun yang sama, dan dihapus bila akun lain yang masuk.
+  const routeOwner = useRef(null);
+  useEffect(() => { accountId.current = account?.id ?? null; }, [account]);
 
   const refreshProfile = useCallback(async () => {
     const version = sessionVersion.current;
@@ -51,38 +56,49 @@ export function AppProvider({ children }) {
   /** Rute aktif disimpan di perangkat agar tetap ada setelah aplikasi dibuka ulang. */
   const setActiveRoute = useCallback(route => {
     setActiveRouteState(route);
-    (route ? AsyncStorage.setItem(ACTIVE_ROUTE_KEY, JSON.stringify({ route, savedAt: Date.now() })) : AsyncStorage.removeItem(ACTIVE_ROUTE_KEY)).catch(() => {});
+    routeOwner.current = route ? accountId.current : null;
+    (route ? AsyncStorage.setItem(ACTIVE_ROUTE_KEY, JSON.stringify({ route, savedAt: Date.now(), ownerId: accountId.current })) : AsyncStorage.removeItem(ACTIVE_ROUTE_KEY)).catch(() => {});
   }, []);
 
   useEffect(() => {
     AsyncStorage.getItem(ACTIVE_ROUTE_KEY).then(raw => {
       const stored = raw ? JSON.parse(raw) : null;
-      if (stored?.route && Date.now() - stored.savedAt < ACTIVE_ROUTE_MAX_AGE_MS) setActiveRouteState(previous => previous || stored.route);
+      if (stored?.route && Date.now() - stored.savedAt < ACTIVE_ROUTE_MAX_AGE_MS) {
+        routeOwner.current = stored.ownerId ?? null;
+        setActiveRouteState(previous => previous || stored.route);
+      }
       else if (stored) AsyncStorage.removeItem(ACTIVE_ROUTE_KEY).catch(() => {});
     }).catch(() => {});
   }, []);
 
-  const resetAccountState = useCallback(() => {
+  const resetAccountState = useCallback(({ keepRoute = false } = {}) => {
     sessionVersion.current += 1;
     setAccount(null);
     setProfile(null);
     setProfileError(null);
-    setActiveRoute(null);
+    if (!keepRoute) setActiveRoute(null);
+  }, [setActiveRoute]);
+
+  /** Setelah masuk: rute aktif milik akun lain dihapus; rute yang dibuat sebelum masuk (tamu) diambil alih. */
+  const claimActiveRoute = useCallback(signedIn => {
+    accountId.current = signedIn.id;
+    if (routeOwner.current && routeOwner.current !== signedIn.id) setActiveRoute(null);
+    else setActiveRouteState(current => {
+      if (current) {
+        routeOwner.current = signedIn.id;
+        AsyncStorage.setItem(ACTIVE_ROUTE_KEY, JSON.stringify({ route: current, savedAt: Date.now(), ownerId: signedIn.id })).catch(() => {});
+      }
+      return current;
+    });
   }, [setActiveRoute]);
 
   useEffect(() => {
     let current = true;
     (async () => {
-      try {
-        const restored = await ruas.restore();
-        if (!current) return;
-        setAccount(restored);
-        setAuthState(restored ? 'signedIn' : 'signedOut');
-        if (restored) refreshProfile().catch(() => {});
-      } catch {
-        // Sesi tersimpan tetap ada bila RUAS sementara tidak bisa dihubungi; layar meminta masuk ulang bila perlu.
-        if (current) setAuthState('signedOut');
-      }
+      // Sesi tidak dipulihkan: aplikasi selalu dibuka di layar Masuk. Token dari versi lama dicabut dan
+      // dihapus di latar belakang, sehingga layar Masuk tidak menunggu server.
+      discardStoredRuasSession().catch(() => {});
+      if (current) setAuthState('signedOut');
       try { if (current) setTrainTrackerLinked(await trainTracker.isLinked()); } catch { /* SecureStore tidak tersedia */ }
     })();
     const unsubscribe = onSessionExpired(service => {
@@ -114,7 +130,8 @@ export function AppProvider({ children }) {
 
   async function login(values) {
     const signedIn = await ruas.login(values);
-    resetAccountState();
+    resetAccountState({ keepRoute: true });
+    claimActiveRoute(signedIn);
     setAccount(signedIn);
     setAuthState('signedIn');
     setGuest(false);
@@ -125,7 +142,8 @@ export function AppProvider({ children }) {
 
   async function register(values) {
     const signedIn = await ruas.register(values);
-    resetAccountState();
+    resetAccountState({ keepRoute: true });
+    claimActiveRoute(signedIn);
     setAccount(signedIn);
     setAuthState('signedIn');
     setGuest(false);
