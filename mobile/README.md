@@ -24,6 +24,19 @@ npx expo start --clear
 
 Nilai `EXPO_PUBLIC_*` ikut terbaca di bundle aplikasi, jadi jangan isi dengan secret. Untuk ponsel fisik, base URL harus bisa dijangkau dari ponsel (`localhost` di ponsel menunjuk ponsel itu sendiri).
 
+### Build APK (EAS)
+
+Build EAS berjalan di server Expo dan tidak membawa `mobile/.env` (file itu di-ignore Git). Karena itu profil `release-apk` di `eas.json` menulis ketiga base URL produksi di `env`; nilainya bukan secret. APK rilis Android menolak `http://` biasa, jadi semua base URL harus HTTPS.
+
+Key Maps tidak boleh masuk repo. Simpan sekali sebagai variabel EAS di environment `preview` (environment yang dipakai profil `release-apk`), dengan visibilitas secret:
+
+```bash
+npx eas-cli env:set --environment preview --name GOOGLE_MAPS_ANDROID_API_KEY --visibility secret   # nilai diminta saat dijalankan
+npx eas-cli build -p android --profile release-apk
+```
+
+Tanpa key itu build tetap jadi, tetapi peta Google di Android tidak tampil.
+
 ## Navigasi
 
 Saat dibuka, aplikasi menampilkan animasi pembuka sekitar 1,7 detik (logo memantul, huruf R tergambar sebagai rute dari titik awal lewat titik singgah ke tujuan, nama dan slogan muncul; dilewati bila pengaturan kurangi animasi aktif). Setelah itu, tanpa sesi tersimpan, layar pertama adalah **Login**, dengan pilihan Daftar atau "Lanjut tanpa akun" untuk fitur publik. Sesi tersimpan langsung membuka tab utama. Logout dan sesi kedaluwarsa kembali ke Login.
