@@ -2,8 +2,14 @@
   "build": {
     "release-apk": {
       "distribution": "internal",
+      "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_RUAS_API_BASE_URL": "https://antislop.stei.fun/api",
+        "EXPO_PUBLIC_INTEGRATION_API_BASE_URL": "https://antislop-int.stei.fun/api",
+        "EXPO_PUBLIC_TRAINTRACKER_API_BASE_URL": "https://oktoirghi.stei.fun/api"
       }
     }
   }
