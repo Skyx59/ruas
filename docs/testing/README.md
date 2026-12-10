@@ -8,7 +8,7 @@ Pemeriksaan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker D
 | --- | --- | --- |
 | Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **407 lulus**, 0 gagal |
 | Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **45 lulus**, 0 gagal |
-| Mobile | `cd mobile && npm test` | **86 lulus** (8 suite), 0 gagal |
+| Mobile | `cd mobile && npm test` | **87 lulus** (8 suite), 0 gagal |
 | Bundle Android | `npx expo export --platform android` | Lulus (1.800 modul) |
 | Konfigurasi Expo | `npx expo config` dengan dan tanpa `GOOGLE_MAPS_ANDROID_API_KEY` | Key masuk ke konfigurasi Android hanya bila diisi, dan tidak tampil di konfigurasi publik |
 | Docker Compose | `docker compose config` (dengan dan tanpa profil `tunnel`) | Valid; container `tunnel` hanya ada bila profil diaktifkan |
@@ -83,7 +83,7 @@ Kolom "Perangkat" diisi saat uji di HP dengan APK (Fase 2).
 
 | No | Skenario | Langkah | Hasil yang diharapkan | Lokal | Perangkat |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Registrasi dan login | Daftar akun baru, keluar, masuk lagi | Masuk ke Beranda, sesi tersimpan setelah aplikasi ditutup | Lulus (API) | |
+| 1 | Registrasi dan login | Daftar akun baru, keluar, masuk lagi | Masuk ke Beranda; setelah aplikasi ditutup dan dibuka lagi, kembali ke layar Masuk | Lulus (API) | |
 | 2 | Lapor kondisi jalan | Lapor dari lokasi sekarang | Kejadian baru muncul di peta | Lulus (API) | |
 | 3 | Lapor dengan foto | Pilih foto, kirim laporan | Foto terkompresi ≤ 500 KB, tampil di detail kejadian | Lulus (API) | |
 | 4 | Konfirmasi saksi | Akun lain dalam 300 m mengonfirmasi | Status kejadian naik | Lulus (tes otomatis) | |
