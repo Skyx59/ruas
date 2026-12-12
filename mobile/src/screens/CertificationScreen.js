@@ -65,7 +65,9 @@ function TeachingChat({ navigation, initial, onFinished }) {
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [session.messages.length]);
 
   const canSend = text.trim().length > 0 && session.explanations < session.maxExplanations;
-  const canFinish = session.explanations >= session.minExplanationsToFinish;
+  // Bila server tidak mengirim batas minimal, pakai 2 (sama dengan layanan integrasi); `0 >= null` bernilai true di JS.
+  const minExplanations = Number.isFinite(session.minExplanationsToFinish) ? session.minExplanationsToFinish : 2;
+  const canFinish = session.explanations >= minExplanations;
 
   function guarded(action, task, onSuccess) {
     setPartnerError(null);
@@ -92,12 +94,14 @@ function TeachingChat({ navigation, initial, onFinished }) {
         inputStyle={{ minHeight: 40, maxHeight: 110, paddingVertical: 10, textAlignVertical: 'center' }} editable={!send.busy && !finish.busy} />
       <IconButton filled icon={send.busy ? 'loader' : 'send'} accessibilityLabel="Kirim penjelasan" onPress={submit} />
     </View>
+    {/* Satu baris: jumlah penjelasan (x/12) dan syarat minimal, lalu tombol nilai. */}
     <View style={layout.between}>
-      <AppText variant="tiny" color={theme.colors.muted}>{session.explanations} dari {session.maxExplanations} penjelasan</AppText>
-      <Button small title="Selesai dan nilai" disabled={!canFinish || send.busy} busy={finish.busy}
+      <AppText variant="tiny" color={theme.colors.muted} style={layout.flex}>
+        {session.explanations}/{session.maxExplanations} penjelasan, minimal {minExplanations} penjelasan
+      </AppText>
+      <Button small title="Selesai dan nilai" style={{ alignSelf: 'auto' }} disabled={!canFinish || send.busy} busy={finish.busy}
         onPress={() => guarded(finish, () => integration.finishCertification(session.sessionId), onFinished)} />
     </View>
-    {!canFinish && <AppText variant="tiny" color={theme.colors.muted}>Kirim minimal {session.minExplanationsToFinish} penjelasan sebelum dinilai.</AppText>}
   </>}>
     <Header navigation={navigation} title="Ajari Lumi" subtitle={session.topic} />
     <ScrollView ref={scroll} style={layout.flex} contentContainerStyle={{ gap: 10, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
