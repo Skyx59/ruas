@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useContext, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { ActivityIndicator, Animated, Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -33,29 +34,35 @@ export function AppText({ children, variant = 'body', color, style, ...props }) 
 export function Screen({ children, contentStyle, scroll = true, footer, refreshControl }) {
   const navigation = useNavigation();
   const isTab = navigation.getState?.()?.type === 'tab';
-  const footerRef = useRef(null);
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
   const [footerHeight, setFooterHeight] = useState(0);
-  // Jarak footer ke tepi bawah layar (tab bar atau area aman). Keyboard diukur dari tepi bawah layar,
-  // jadi jarak ini dikurangkan agar footer menempel tepat di atas keyboard.
-  const [footerGap, setFooterGap] = useState(0);
+  // Jarak footer ke tepi bawah layar: tinggi tab bar di layar tab, atau area aman bawah di layar lain.
+  // Tinggi keyboard dihitung dari tepi bawah layar, jadi jarak ini dikurangkan agar footer menempel
+  // tepat di atas keyboard. Nilainya diambil langsung, tidak diukur dari posisi di window, karena di
+  // Android edge-to-edge tinggi window bisa berbeda dari tinggi layar yang dipakai keyboard.
+  const footerGap = isTab ? tabBarHeight : insets.bottom;
   function measureFooter(event) {
     setFooterHeight(event.nativeEvent.layout.height);
-    footerRef.current?.measureInWindow?.((x, y, width, height) => {
-      if (Number.isFinite(y)) setFooterGap(Math.max(0, Dimensions.get('window').height - y - height));
-    });
   }
-  const content = scroll
-    ? <KeyboardAwareScrollView bottomOffset={footer ? footerHeight + 12 : 24} refreshControl={refreshControl} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</KeyboardAwareScrollView>
-    // Layar tanpa gulir (peta, pemilih lokasi) mengecil di atas keyboard, sehingga isi bagian bawah
-    // seperti peta tetap terlihat saat mengetik. Tinggi keyboard dihitung relatif ke posisi view ini.
-    : <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.flex}>
-      <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>
-    </KeyboardAvoidingView>;
-  return <SafeAreaView edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']} style={styles.screen}>
-    <View style={styles.flex}>{content}</View>
+  const edges = isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom'];
+  if (!scroll) {
+    // Layar tanpa gulir (peta, pemilih lokasi, obrolan sertifikasi): isi dan footer berada dalam satu
+    // KeyboardAvoidingView, jadi keduanya naik bersama dan bagian bawah isi tidak tertutup footer.
+    return <SafeAreaView edges={edges} style={styles.screen}>
+      <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.flex}>
+        <View style={[styles.content, styles.flex, contentStyle]}>{children}</View>
+        {footer && <View style={styles.footer}>{footer}</View>}
+      </KeyboardAvoidingView>
+    </SafeAreaView>;
+  }
+  return <SafeAreaView edges={edges} style={styles.screen}>
+    <View style={styles.flex}>
+      <KeyboardAwareScrollView bottomOffset={footer ? footerHeight + 16 : 24} refreshControl={refreshControl} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, contentStyle]}>{children}</KeyboardAwareScrollView>
+    </View>
     {footer && <KeyboardStickyView offset={{ closed: 0, opened: footerGap }}>
-      <View ref={footerRef} collapsable={false} onLayout={measureFooter} style={styles.footer}>{footer}</View>
+      <View onLayout={measureFooter} style={styles.footer}>{footer}</View>
     </KeyboardStickyView>}
   </SafeAreaView>;
 }
@@ -93,9 +100,11 @@ export function Button({ title, onPress, variant = 'primary', busy = false, disa
   const danger = variant === 'danger';
   const ghost = variant === 'ghost';
   const dangerFilled = variant === 'dangerFilled';
-  const color = outline || ghost ? theme.colors.primary : danger ? theme.colors.danger : theme.colors.surface;
+  const neutral = variant === 'neutral';
+  const dark = variant === 'dark';
+  const color = outline || ghost ? theme.colors.primary : danger ? theme.colors.danger : neutral ? theme.colors.text : theme.colors.surface;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || title} accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress}
-    style={({ pressed }) => [styles.button, outline && styles.buttonOutline, danger && styles.buttonDanger, ghost && styles.buttonGhost, dangerFilled && styles.buttonDangerFilled, small && styles.buttonSmall, (disabled || busy) && { opacity: 0.55 }, pressed && { opacity: 0.8 }, style]}>
+    style={({ pressed }) => [styles.button, outline && styles.buttonOutline, danger && styles.buttonDanger, ghost && styles.buttonGhost, dangerFilled && styles.buttonDangerFilled, neutral && styles.buttonOutline, dark && { backgroundColor: theme.colors.dark }, small && styles.buttonSmall, (disabled || busy) && { opacity: 0.55 }, pressed && { opacity: 0.8 }, style]}>
     {busy ? <ActivityIndicator size="small" color={color} /> : icon ? <Icon name={icon} size={small ? 15 : 18} color={color} /> : null}
     <AppText variant={small ? 'tinyStrong' : 'button'} color={color}>{busy ? 'Memproses…' : title}</AppText>
   </Pressable>;

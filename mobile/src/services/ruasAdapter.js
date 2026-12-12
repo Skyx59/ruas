@@ -551,13 +551,13 @@ export function createRuasApi({ client, session }) {
       }));
     },
     async removeSpamReport(reportId, reason) {
-      await explain(authed(`/road-reports/${encodeURIComponent(reportId)}/moderation`, { method: 'PATCH', json: { status: 'spam', reason: reason.trim() } }), {
+      await explain(authed(`/road-reports/${encodeURIComponent(reportId)}/moderation`, { method: 'PATCH', json: { status: 'spam', reason: (reason || '').trim() } }), {
         404: 'Laporan tidak ditemukan.',
         409: 'Laporan ini sudah dihapus sebagai spam.',
       });
     },
     async blockUser(userId, reason) {
-      return accountFrom(await explain(authed(`/admin/users/${encodeURIComponent(userId)}/status`, { method: 'PATCH', json: { status: 'blocked', reason: reason.trim() } }), {
+      return accountFrom(await explain(authed(`/admin/users/${encodeURIComponent(userId)}/status`, { method: 'PATCH', json: { status: 'blocked', reason: (reason || '').trim() } }), {
         404: 'Akun tidak ditemukan.',
         409: 'Anda tidak dapat memblokir akun Anda sendiri.',
       }));

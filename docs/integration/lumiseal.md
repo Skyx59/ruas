@@ -5,7 +5,7 @@ LumiSeal adalah aplikasi *learning by teaching* milik kelompok lain: pengguna me
 ## Alur di RUAS
 
 1. Di layar Sertifikasi Pelapor, aplikasi membuka sesi di layanan integrasi RUAS (`antislop-int.stei.fun`, di luar STB).
-2. Layanan integrasi membuka **sesi mitra** di LumiSeal dengan API key RUAS. Pelapor memulai penjelasan, dan setiap penjelasan diteruskan ke sesi itu; Lumi membalas dengan pertanyaan lanjutan.
+2. Layanan integrasi membuka **sesi mitra** di LumiSeal dengan API key RUAS, lalu meminta sapaan pembuka Lumi lewat `/v1/student/reply`. Setiap penjelasan pelapor diteruskan ke sesi itu, dan Lumi membalas dengan pertanyaan lanjutan.
 3. Saat pelapor selesai, layanan integrasi meminta LumiSeal menyelesaikan dan menilai sesi, lalu meneruskan skor `overall` ke core (`POST /api/credibility/certifications`, API key `integrasi`) dengan ID sesi LumiSeal.
 4. Core memutuskan: **lulus bila skor minimal 75**, berlaku per versi panduan, dengan jeda 24 jam setelah gagal. Core hanya menyimpan skor, status lulus, ID sesi, dan versi panduan.
 5. Masukan LumiSeal ditampilkan ke pelapor sebagai umpan balik.
@@ -22,12 +22,13 @@ Semua panggilan memakai header `X-API-Key`. Key mitra RUAS diberikan kelompok Lu
 | --- | --- | --- |
 | `POST /v1/sessions` | `{participantRef, topic, objectives, difficulty, guideVersion, guidePdfUrl, keyConcepts, expiresInMinutes}` | `201 {session}`: `id` (`psess_...`), `status: pending`, `sessionUrl`, `expiresAt`, `messages` kosong |
 | `POST /v1/sessions/{id}/reply` | `{text}` | `{reply: {text, replyType}, session}` dengan transkrip lengkap. Sesi tidak `pending` atau kedaluwarsa: `409` |
+| `POST /v1/student/reply` | `{session: {id, topic, objectives, difficulty}, messages: []}` | `{text, replyType}`: sapaan pembuka Lumi. Disimpan terpisah di layanan integrasi dan ditampilkan di awal transkrip; bila gagal, sesi tetap berjalan tanpa sapaan |
 | `POST /v1/sessions/{id}/complete` | — | `{session, webhookDelivery}`. Sesi `completed` memuat `score`, `assessment` (`overall`, `conceptualAccuracy`, `completeness`, `clarity`, `useOfExamples`, `misconceptions[]`, `conceptsToImprove[]`, `recommendations[]`) dan `misconceptionCodes`. Memanggil ulang mengembalikan hasil yang sama |
 
 - Pesan di transkrip: `{id, sender: "user" | "student", text, createdAt, replyType?}`.
 - `difficulty`: `Beginner`, `Intermediate`, atau `Advanced`. RUAS memakai `Beginner`. Masa berlaku sesi yang diminta RUAS 60 menit (nilai awal usulan).
 - Error berbentuk `{"error": "<teks>"}`: `401` key salah, `404` sesi tidak ada, `409` sesi tidak lagi aktif, `429` kuota harian habis.
-- Pemakaian per sertifikasi: 1 request membuat sesi, 1 per penjelasan (paling banyak 12), dan 1 untuk menyelesaikan.
+- Pemakaian per sertifikasi: 1 request membuat sesi, 1 sapaan pembuka, 1 per penjelasan (paling banyak 12), dan 1 untuk menyelesaikan.
 
 ## Keputusan dan keterbatasan
 
@@ -45,8 +46,8 @@ Layanan integrasi menjawab `503` bila LumiSeal tidak bisa dihubungi atau kuota h
 
 | Hal | Isi |
 | --- | --- |
-| Kelompok | LumiSeal (18224070, 18224100) |
+| Kelompok | LumiSeal, kelompok NavySeal (K02): Almer Zain Farisseno (18224070) dan Rafael Sean Hadipranoto (18224100) |
 | Base URL | `https://navyseal.stei.site/api` |
-| Endpoint yang dipakai RUAS | `POST /v1/sessions`, `POST /v1/sessions/{id}/reply`, `POST /v1/sessions/{id}/complete` |
+| Endpoint yang dipakai RUAS | `POST /v1/sessions`, `POST /v1/student/reply`, `POST /v1/sessions/{id}/reply`, `POST /v1/sessions/{id}/complete`; `GET /v1/usage` untuk memantau kuota |
 | Autentikasi | `X-API-Key` mitra (nama key "Antislop_key1", kuota 1.000 per hari), disimpan di `integration/.env` sebagai `LUMISEAL_API_KEY` |
-| Kontak | _diisi kelompok_ |
+| Kontak | _isi (email atau nomor yang disepakati)_ |

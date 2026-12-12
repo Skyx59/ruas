@@ -1,5 +1,5 @@
-import { passwordStrength, validateCredentials, validateDisplayName, validatePasswordChange, validateReason, validateReport, validateRunInput, validateTrip } from '../utils/validation';
-import { describeWeather, formatDistance, formatDuration, formatPace, formatRupiah, formatTime } from '../utils/format';
+import { passwordStrength, validateCredentials, validateDisplayName, validateNote, validatePasswordChange, validateReason, validateReport, validateRunInput, validateTrip } from '../utils/validation';
+import { describeWeather, formatDistance, formatDuration, formatPace, formatRupiah, formatStamp, formatTime } from '../utils/format';
 
 describe('validasi akun', () => {
   test('login memerlukan email valid dan password', () => {
@@ -80,5 +80,21 @@ describe('format tampilan', () => {
     expect(describeWeather(3).label).toBe('Berawan');
     expect(describeWeather(61)).toMatchObject({ label: 'Hujan ringan', rain: true });
     expect(describeWeather(null).label).toBe('Tidak diketahui');
+  });
+});
+
+describe('moderasi dan waktu kartu laporan', () => {
+  test('catatan moderasi boleh kosong, paling panjang 500 karakter', () => {
+    expect(validateNote('')).toBeNull();
+    expect(validateNote('   ')).toBeNull();
+    expect(validateNote('x'.repeat(501))).toMatch(/500/);
+  });
+
+  test('waktu laporan: jam selama 24 jam, lalu tanggal (dengan tahun bila beda tahun)', () => {
+    const now = new Date(2026, 11, 12, 15, 0);
+    expect(formatStamp(new Date(2026, 11, 12, 8, 40), now)).toBe('08.40');
+    expect(formatStamp(new Date(2026, 11, 11, 16, 0), now)).toBe('16.00');
+    expect(formatStamp(new Date(2026, 11, 10, 8, 12), now)).toBe('10 Des');
+    expect(formatStamp(new Date(2025, 11, 10, 8, 12), now)).toBe('10 Des 2025');
   });
 });

@@ -83,6 +83,11 @@ export function validateReason(reason) {
   return null;
 }
 
+/** Catatan moderasi opsional (hapus spam, blokir akun): boleh kosong, paling panjang 500 karakter. */
+export function validateNote(note) {
+  return (note || '').trim().length > 500 ? 'Catatan maksimal 500 karakter.' : null;
+}
+
 export function validateRunInput({ averageDistanceMeters, paceMinutesPerKm }) {
   const errors = {};
   if (!Number.isFinite(averageDistanceMeters) || averageDistanceMeters < 500 || averageDistanceMeters > 50000) errors.distance = 'Jarak rata-rata antara 0,5 dan 50 km.';

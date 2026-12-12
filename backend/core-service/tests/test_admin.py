@@ -201,8 +201,8 @@ def test_admin_cannot_change_own_status_or_unknown_accounts(anonymous, admin_hea
     assert missing.status_code == 404
 
 
-@pytest.mark.parametrize("body", [{"status": "blocked"}, {"status": "blocked", "reason": "no"}, {"status": "deleted", "reason": "Status tidak dikenal"}, {"status": "blocked", "reason": "Alasan cukup panjang", "role": "ADMIN"}])
-def test_status_change_needs_a_valid_status_and_reason(anonymous, admin_headers, make_user, settings, body):
+@pytest.mark.parametrize("body", [{"status": "deleted", "reason": "Status tidak dikenal"}, {"status": "blocked", "reason": "x" * 501}, {"status": "blocked", "reason": "Alasan cukup panjang", "role": "ADMIN"}])
+def test_status_change_needs_a_valid_status_and_note(anonymous, admin_headers, make_user, settings, body):
     user = make_user()
     response = anonymous.patch(status_path(user.id), json=body, headers=admin_headers)
     assert response.status_code == 422
@@ -214,3 +214,10 @@ def test_blocked_admin_loses_admin_access(anonymous, admin_headers, make_user, a
     second_headers = authenticate(anonymous, "second.admin")
     anonymous.patch(status_path(second.id), json={"status": "blocked", "reason": "Akun admin bocor"}, headers=admin_headers)
     assert anonymous.get(KEYS, headers=second_headers).status_code == 401
+
+
+def test_blocking_without_a_note_is_allowed_and_still_logged(anonymous, admin_headers, make_user, settings):
+    user = make_user("tanpa.catatan")
+    assert anonymous.patch(status_path(user.id), json={"status": "blocked"}, headers=admin_headers).status_code == 200
+    logs = moderation_logs(settings)
+    assert len(logs) == 1 and logs[0]["reason"] == ""

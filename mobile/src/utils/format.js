@@ -40,10 +40,11 @@ export function formatMoment(value, now = new Date()) {
 
 const fullMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-/** Tanggal lengkap, mis. "11 Januari 2027". */
-export function formatFullDate(value) {
+/** Tanggal lengkap, mis. "11 Januari 2027", atau "Sabtu, 13 Desember 2026" dengan `weekday`. */
+export function formatFullDate(value, { weekday = false } = {}) {
   const date = toDate(value);
-  return valid(date) ? `${date.getDate()} ${fullMonths[date.getMonth()]} ${date.getFullYear()}` : '—';
+  if (!valid(date)) return '—';
+  return `${weekday ? `${days[date.getDay()]}, ` : ''}${date.getDate()} ${fullMonths[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 /** Tanggal dan jam, mis. "9 Des 14.30" (tahun ditulis bila bukan tahun ini). */
@@ -52,6 +53,14 @@ export function formatDateTime(value, now = new Date()) {
   if (!valid(date)) return '—';
   const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`;
   return `${formatDate(date, { weekday: false })}${year} ${formatTime(date)}`;
+}
+
+/** Jam ("08.40") untuk 24 jam terakhir; lebih lama menjadi tanggal ("10 Des", dengan tahun bila beda tahun). */
+export function formatStamp(value, now = new Date()) {
+  const date = toDate(value);
+  if (!valid(date)) return '—';
+  if (now.getTime() - date.getTime() < 24 * 3600_000) return formatTime(date);
+  return `${formatDate(date, { weekday: false })}${date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`}`;
 }
 
 /** "baru saja", "12 menit lalu", "3 jam lalu"; lewat 24 jam menjadi tanggal dan jam aslinya. */

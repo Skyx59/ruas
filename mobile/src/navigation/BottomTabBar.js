@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Icon } from '../components/ui';
 import { theme } from '../theme';
@@ -12,15 +11,14 @@ const items = {
   Profil: ['Profil', 'user'],
 };
 
+/**
+ * Tab bar tetap ada saat keyboard terbuka. Di Android edge-to-edge, keyboard menutupi tab bar tanpa
+ * mengubah ukuran layar. Menyembunyikan tab bar setelah keyboard muncul (keyboardDidShow) justru
+ * menggeser seluruh layar turun setinggi tab bar, sehingga field yang sudah digulir ke atas keyboard
+ * terdorong kembali ke balik keyboard.
+ */
 export default function BottomTabBar({ state, navigation }) {
   const insets = useSafeAreaInsets();
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
-  if (keyboardVisible) return null;
   return <View style={{ flexDirection: 'row', backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8), minHeight: 65 + insets.bottom }}>
     {state.routes.map((route, index) => {
       const focused = state.index === index;

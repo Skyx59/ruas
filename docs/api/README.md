@@ -51,7 +51,7 @@ Untuk contoh siap pakai berbasis curl, lihat [Panduan Cepat](panduan-cepat.md).
 | GET `/road-reports/{id}/photo` | Publik | `image/jpeg` selama kejadiannya aktif; `404` bila tidak ada |
 | GET `/road-reports/rules` | Publik | `{radius_meters: 300, max_accuracy_meters: 100, max_age_seconds: 120}`. Umur fix GPS diperiksa aplikasi, karena server tidak bisa memastikan waktu dari ponsel |
 | GET `/road-reports/mine` | Login | Riwayat milik sendiri |
-| PATCH `/road-reports/{id}/moderation` | ADMIN | `{status: "spam", reason}` → `204`, dicatat di `moderation_logs`; fotonya ikut dihapus |
+| PATCH `/road-reports/{id}/moderation` | ADMIN | `{status: "spam", reason?}` → `204`, dicatat di `moderation_logs`; fotonya ikut dihapus. `reason` berupa catatan opsional (maks. 500 karakter) |
 | GET `/incidents` | Publik (token opsional) | `lat`, `lon`, `radius`, `type`, `status` (dapat diulang; bawaan status aktif). Dengan token terisi `can_confirm` dan `my_confirmation` |
 | GET `/incidents/{id}` | Publik (token opsional) | Seperti di atas ditambah `reports[]` (`id`, `created_at`, `severity`, `description`, `has_photo`). Dengan token, `is_mine` menandai laporan milik pemanggil. Untuk ADMIN, tiap laporan memuat `reporter` (`id`, `display_name`, `level`, `refuted_ratio`); publik dan USER tidak pernah melihat identitas pelapor |
 | POST `/incidents/{id}/confirmations` | USER | `{state: "ongoing" \| "cleared", position}`, dari dalam 300 m kejadian; satu per akun dan bisa diubah. Pelapor kejadian `403`, kejadian tidak aktif `409`, 30 per jam |
@@ -106,10 +106,10 @@ Bila salah satu rute melewati kejadian, core meminta ORS sekali lagi dengan area
 | Method dan path | Keterangan |
 | --- | --- |
 | GET `/admin/moderation-queue` | Kejadian `disputed` yang menunggu keputusan, dan akun berisiko: minimal 3 laporan dengan rasio terbantah mencapai batas penurunan tingkat (20%). Tiap akun memuat `display_name`, `email`, status aktif, tingkat, jumlah laporan, terdukung, terbantah, dan rasionya. Dihitung saat diminta |
-| PATCH `/admin/users/{id}/status` | `{status: "active" \| "blocked", reason}`. Blokir mencabut semua refresh token. Tidak bisa untuk akun sendiri (`409`) |
+| PATCH `/admin/users/{id}/status` | `{status: "active" \| "blocked", reason?}`, `reason` catatan opsional (maks. 500 karakter). Blokir mencabut semua refresh token; laporan akun tetap tersimpan. Tidak bisa untuk akun sendiri (`409`) |
 | GET, POST `/admin/api-keys`; DELETE `/admin/api-keys/{id}` | Jenis `mitra` (1.000 per hari), `bisnis` (50.000 per hari), `integrasi` (10.000 per hari). Key tampil sekali saat dibuat. Kuota direset tengah malam WIB |
 
-Setiap aksi ADMIN wajib membawa `reason` (5–500 karakter) dan dicatat di `moderation_logs`. Akun ADMIN tidak bisa melapor, mengonfirmasi, membeli Plus, atau memakai rute tersimpan dan penilaian lari.
+Setiap aksi ADMIN dicatat di `moderation_logs` (pelaku, waktu, aksi, sasaran). Keputusan kejadian dan pengelolaan API key wajib membawa `reason` (5–500 karakter); hapus spam dan blokir/aktifkan akun cukup dengan catatan opsional. Akun ADMIN tidak bisa melapor, mengonfirmasi, membeli Plus, atau memakai rute tersimpan dan penilaian lari.
 
 ## Demonstrasi lewat Swagger UI
 

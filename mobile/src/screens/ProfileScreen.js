@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
+import { useReloadOnFocus } from '../hooks/useReloadOnFocus';
 import { ruas } from '../services';
 import { tierLabels } from '../services/ruasAdapter';
 import { formatDate, formatFullDate, initials } from '../utils/format';
@@ -48,6 +49,13 @@ export default function ProfileScreen({ navigation }) {
   // ADMIN hanya memoderasi: tanpa kredibilitas pelapor, statistik laporan, riwayat, dan Plus.
   const credibility = useResource(() => ruas.credibility(), [signedIn, isAdmin, profile?.tier], { enabled: signedIn && !isAdmin });
   const queue = useResource(() => ruas.moderationQueue(), [signedIn, isAdmin], { enabled: signedIn && isAdmin });
+  // Statistik laporan, tingkat, dan antrean diperbarui setiap tab Akun dibuka.
+  useReloadOnFocus(() => {
+    if (!signedIn) return;
+    refreshProfile().catch(() => {});
+    credibility.reload();
+    queue.reload();
+  });
   const toggle = next => setPanel(previous => (previous === next ? null : next));
 
   if (!signedIn) {

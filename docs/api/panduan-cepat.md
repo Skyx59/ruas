@@ -196,7 +196,7 @@ Kuota harian: Mitra 1.000, Bisnis 50.000 request. Direset tengah malam WIB. Lewa
 
 ## G. ADMIN (token akun ADMIN)
 
-Setiap aksi ADMIN wajib menyertakan `reason` (5–500 karakter).
+Memutus kejadian dan membuat atau mencabut API key wajib menyertakan `reason` (5–500 karakter). Untuk menandai spam dan memblokir akun, `reason` boleh dikosongkan (maks. 500 karakter); aksinya tetap dicatat di log moderasi.
 
 ```sh
 # 33b. Antrean moderasi: kejadian disputed dan akun berisiko
@@ -249,7 +249,7 @@ curl -X POST -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BOD
 ## I. Sertifikasi lewat layanan integrasi (token RUAS yang sama)
 
 ```sh
-# 42. Buka sesi mitra LumiSeal; respons memuat session_id (psess_...) dan expires_at, transkrip masih kosong
+# 42. Buka sesi mitra LumiSeal; respons memuat session_id (psess_...), expires_at, dan sapaan pembuka Lumi
 curl -X POST -H "Authorization: Bearer <TOKEN>" "https://antislop-int.stei.fun/api/certifications/sessions"
 
 # 43. Kirim penjelasan (1–1.000 karakter); respons memuat pertanyaan lanjutan

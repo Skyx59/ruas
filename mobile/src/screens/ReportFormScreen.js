@@ -7,6 +7,7 @@ import { TypeIcon } from '../components/incidents';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
+import { useReloadOnFocus } from '../hooks/useReloadOnFocus';
 import { useWitnessRules } from '../hooks/useWitnessRules';
 import { ruas } from '../services';
 import { incidentTypes, severityLevels } from '../services/ruasAdapter';
@@ -33,7 +34,7 @@ export default function ReportFormScreen({ navigation }) {
 }
 
 function ReportForm({ navigation }) {
-  const { reportLocation, setReportLocation, signedIn, deviceLocation } = useAppContext();
+  const { reportLocation, setReportLocation, signedIn, deviceLocation, refreshProfile } = useAppContext();
   const rules = useWitnessRules();
   const keyboardOpen = useKeyboardState(state => state.isVisible);
   const [type, setType] = useState('flood');
@@ -55,6 +56,7 @@ function ReportForm({ navigation }) {
     setPhoto(await compressPhoto(picked.assets[0]));
   }
   const credibility = useResource(() => ruas.credibility(), [signedIn], { enabled: signedIn });
+  useReloadOnFocus(credibility.reload);
   const quota = credibility.data?.reportQuota;
   const exhausted = quota?.remaining === 0;
   const certified = credibility.data && credibility.data.tier !== 'baru';
@@ -91,6 +93,7 @@ function ReportForm({ navigation }) {
       setReportLocation(null);
       setPhoto(null);
       credibility.reload();
+      refreshProfile().catch(() => {});
       if (report.incidentId) navigation.navigate('DetailKejadian', { incidentId: report.incidentId, notice: photoError ? `Laporan terkirim tanpa foto: ${photoError}` : null });
       else setSent(photoError ? `Laporan diterima tanpa foto: ${photoError}` : 'Laporan diterima. Laporan ini belum digabungkan ke kejadian.');
     });

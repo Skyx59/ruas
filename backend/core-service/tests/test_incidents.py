@@ -449,7 +449,8 @@ def test_spam_report_is_hidden_and_stops_counting(world, settings):
 def test_incident_whose_only_report_is_spam_disappears(world):
     a, admin = world.account("a.user"), world.account("mod.admin", Role.ADMIN)
     created = world.post(a).json()
-    world.client.patch(f"{REPORTS}/{created['id']}/moderation", json={"status": "spam", "reason": "Laporan palsu"}, headers=admin.headers)
+    # Catatan moderasi opsional: hapus spam tanpa catatan tetap diterima.
+    assert world.client.patch(f"{REPORTS}/{created['id']}/moderation", json={"status": "spam"}, headers=admin.headers).status_code == 204
     assert world.client.get(f"{INCIDENTS}/{created['incident_id']}").status_code == 404
     assert world.client.get(INCIDENTS).json()["items"] == []
 

@@ -26,6 +26,9 @@ from .constants import (
     DEPARTURE_SUGGESTION_STEP,
     HAZARD_AVOID_RADIUS_METERS,
     ORS_PROFILES,
+    RUNNING_EDGE_FACTOR,
+    RUNNING_RADIUS_MAX_METERS,
+    RUNNING_RADIUS_MIN_METERS,
     SAME_ROUTE_TOLERANCE,
     SAVED_ROUTE_LIMITS,
     SEVERITY_POINTS,
@@ -312,10 +315,26 @@ class RouteService:
 
     # --- area risk ------------------------------------------------------------------------
 
+    @staticmethod
+    def _area_reasons(found: list[HazardOnRoute]) -> list[str]:
+        if not found:
+            return ["Tidak ada kejadian aktif di sekitar titik ini."]
+        reasons = []
+        for item in sorted(found, key=lambda h: h.distance_meters):
+            h = item.hazard
+            label = TYPE_LABELS.get(h.incident_type, h.incident_type).capitalize()
+            distance = f"{round(item.distance_meters / 10) * 10:g} m" if item.distance_meters < 1000 else f"{item.distance_meters / 1000:.1f} km".replace(".", ",")
+            if h.source == "petabencana":
+                reasons.append(f"{label} dari laporan PetaBencana, {distance} dari titik.")
+            else:
+                reasons.append(f"{label} {SEVERITY_LABELS.get(h.severity, h.severity)} ({STATUS_LABELS[h.status]}), {distance} dari titik.")
+        return reasons
+
     def road_risk(self, latitude: float, longitude: float, radius: float, at: datetime,
-                  until: datetime | None = None) -> RoadRisk:
+                  until: datetime | None = None, edge_factor: float = 1.0) -> RoadRisk:
         """Risk around a point at a moment: active hazards within the radius that are still
-        active then, plus the worst weather between `at` and `until`."""
+        active then, plus the worst weather between `at` and `until`. With `edge_factor` below 1,
+        a hazard counts less the farther it is: fully at the point, `edge_factor` at the edge."""
         now = datetime.now(UTC)
         hazards = self.hazards_in_box(bounding_box(latitude, longitude, radius), now)
         found = []
@@ -331,9 +350,13 @@ class RouteService:
         if until is not None and until not in moments:
             moments.append(until)
         weather, note = self._weather_risk([(latitude, longitude, m) for m in moments], fetched)
-        incident_risk = round(sum(item.hazard.risk for item in found), 4)
+        def weight(item: HazardOnRoute) -> float:
+            share = min(1.0, item.distance_meters / radius) if radius > 0 else 0.0
+            return 1.0 - (1.0 - edge_factor) * share
+
+        incident_risk = round(sum(item.hazard.risk * weight(item) for item in found), 4)
         score = round(incident_risk + weather, 4)
-        reasons = self._hazard_reasons(found)
+        reasons = self._area_reasons(found)
         if note:
             reasons.append(note)
         return RoadRisk(
@@ -410,9 +433,9 @@ class RouteService:
     def running(self, payload: RunningRequest, user_id: UUID) -> RunningAssessment:
         start = payload.start_at if payload.start_at.tzinfo else payload.start_at.replace(tzinfo=UTC)
         duration = payload.average_distance_meters / 1000 * payload.pace_minutes_per_km
-        radius = payload.average_distance_meters / 2
+        radius = round(min(max(payload.average_distance_meters / math.pi, RUNNING_RADIUS_MIN_METERS), RUNNING_RADIUS_MAX_METERS))
         span = timedelta(minutes=duration)
-        area = self.road_risk(payload.latitude, payload.longitude, radius, start, start + span)
+        area = self.road_risk(payload.latitude, payload.longitude, radius, start, start + span, RUNNING_EDGE_FACTOR)
 
         now = datetime.now(UTC)
         local_day = (start + WIB).date()
@@ -422,7 +445,7 @@ class RouteService:
             moment = moment.replace(minute=start.minute)
             if moment == start or moment < now:
                 continue
-            risk = self.road_risk(payload.latitude, payload.longitude, radius, moment, moment + span)
+            risk = self.road_risk(payload.latitude, payload.longitude, radius, moment, moment + span, RUNNING_EDGE_FACTOR)
             if risk.risk_score < area.risk_score:
                 candidates.append(HourSuggestion(start_at=moment, risk_score=risk.risk_score, risk_level=risk.risk_level))
         candidates.sort(key=lambda s: (s.risk_score, abs((s.start_at - start).total_seconds())))

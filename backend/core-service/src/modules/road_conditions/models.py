@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import UUID4, BaseModel, ConfigDict, Field
 
-from src.modules.moderation.models import Reason
+from src.modules.moderation.models import Note, Reason
 from src.openapi_docs import SAMPLE_LAT, SAMPLE_LON
 
 from .constants import MAX_POSITION_ACCURACY_METERS, MAX_POSITION_AGE_SECONDS, WITNESS_RADIUS_METERS
@@ -160,4 +160,4 @@ class ReportModeration(BaseModel):
     )
 
     status: Literal["spam"]
-    reason: Reason
+    reason: Note = ""

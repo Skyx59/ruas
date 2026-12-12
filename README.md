@@ -7,12 +7,22 @@ RUAS membantu warga memilih perjalanan yang lebih aman berdasarkan kondisi jalan
 
 | Bagian | Isi |
 | --- | --- |
-| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. Termasuk foto laporan, antrean moderasi, `/environment/floods`, rute memutar yang menghindari kejadian, dan PDF Panduan Pelaporan. 407 tes lulus |
+| Core RUAS (`backend/`) | 6 bounded context: Identity and Access, Road Condition, Contributor Credibility, Route Recommendation, Environmental Data, Subscription and Billing. Termasuk foto laporan, antrean moderasi, `/environment/floods`, rute memutar yang menghindari kejadian, dan PDF Panduan Pelaporan. 408 tes lulus |
 | Gateway (`backend/gateway/`) | Nginx dengan rate limit per IP asli (`CF-Connecting-IP`): 10 request/detik untuk `/api/`, 12 request/menit untuk `/api/routes/evaluate`. Batas lewat menjawab `429` JSON dengan `Retry-After` |
-| Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat Partner API LumiSeal `/v1` (sesi mitra dengan API key), di luar STB: pengguna menjelaskan materi ke siswa virtual, LumiSeal menilai, dan skor `overall` ≥ 75 berarti lulus. 45 tes lulus |
-| Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). Klien API terpusat di `src/services/ApiService.js`. 86 tes Jest lulus |
+| Layanan integrasi (`integration/`) | Sertifikasi pelapor lewat Partner API LumiSeal `/v1` (sesi mitra dengan API key), di luar STB: pengguna menjelaskan materi ke siswa virtual, LumiSeal menilai, dan skor `overall` ≥ 75 berarti lulus. 47 tes lulus |
+| Mobile (`mobile/`) | Expo SDK 58: tab Home, Peta, Lapor, Rute Saya, Profil, serta layar P1 dan P2 sesuai Figma [RUAS · Final](https://www.figma.com/design/OuhT7b8hjin2ERRz6mVqwy?node-id=74-177). Klien API terpusat di `src/services/ApiService.js`. 88 tes Jest lulus |
 
 Mitra: [LumiSeal](docs/integration/lumiseal.md) dipakai untuk sertifikasi, dan [TrainTracker](docs/integration/traintracker.md) (`/partners/outdoor-profile`) untuk saran jam lari aman. Kelompok TrainTracker memakai Risk API RUAS.
+
+## Tautan
+
+| Item | Tautan |
+| --- | --- |
+| Microservice (STB) | `https://antislop.stei.fun/api` · Swagger `https://antislop.stei.fun/api/docs` |
+| Layanan integrasi (di luar STB) | `https://antislop-int.stei.fun/api` |
+| Dokumentasi backend | [`backend/README.pdf`](backend/README.pdf) |
+| APK | `Aplikasi_Release.apk`: _isi tautan unduhan_ |
+| Video | _isi link YouTube_ |
 
 ## Arsitektur
 
@@ -107,6 +117,7 @@ Daftar tes, hasil, dan hal yang belum diuji ada di [laporan testing](docs/testin
 - [DDD](docs/ddd/README.md) dan [aturan domain](docs/ddd/reporting-and-routing.md).
 - [Integrasi antarkelompok](docs/integration/README.md): [LumiSeal](docs/integration/lumiseal.md), [TrainTracker](docs/integration/traintracker.md), dan [handoff mobile](docs/integration/mobile-handoff.md).
 - [Deployment STB](docs/deployment/README.md) dan [laporan testing](docs/testing/README.md).
+- [Panduan Pelaporan RUAS](docs/panduan/panduan-pelaporan-ruas.md), materi Sertifikasi Pelapor.
 
 ## Aturan keamanan repo
 

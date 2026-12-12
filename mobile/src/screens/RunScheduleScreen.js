@@ -6,7 +6,7 @@ import LiveMap from '../components/LiveMap';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { ruas } from '../services';
-import { formatDate, formatDistance, formatPace, formatTime } from '../utils/format';
+import { formatDistance, formatFullDate, formatPace, formatTime } from '../utils/format';
 import { validateRunInput } from '../utils/validation';
 import { theme } from '../theme';
 
@@ -30,7 +30,7 @@ function HourlyRisk({ assessment }) {
   const best = assessment.betterHours[0]?.startAt;
   return <Card style={{ gap: 12 }}>
     <View style={[layout.row, { alignItems: 'flex-end', justifyContent: 'space-around', minHeight: 110 }]}>{items.map(item => <View key={item.startAt} style={{ alignItems: 'center', gap: 4 }}>
-      {item.scheduled ? <AppText variant="tinyStrong" color={theme.colors.danger}>Jadwal</AppText> : item.startAt === best ? <AppText variant="tinyStrong" color={theme.colors.success}>Saran</AppText> : <View style={{ height: 16 }} />}
+      {item.scheduled ? <AppText variant="tinyStrong" color={theme.colors.primary}>Pilihan</AppText> : item.startAt === best ? <AppText variant="tinyStrong" color={theme.colors.success}>Saran</AppText> : <View style={{ height: 16 }} />}
       <View style={{ width: 26, height: levelHeights[item.riskLevel] || 30, borderRadius: 7, backgroundColor: levelColors[item.riskLevel] || theme.colors.border }} />
       <AppText variant={item.scheduled ? 'tinyStrong' : 'tiny'}>{formatTime(item.startAt)}</AppText>
     </View>)}</View>
@@ -69,7 +69,7 @@ export default function RunScheduleScreen({ route, navigation }) {
 
   const fromHistory = Boolean(stats);
   return <Screen footer={<><Feedback message={assessment ? action.message : ''} /><Button title={assessment ? 'Nilai ulang' : 'Nilai risiko jadwal ini'} busy={action.busy} onPress={assess} /></>}>
-    <Header navigation={navigation} title={program.name} subtitle={program.scheduledAt ? formatDate(program.scheduledAt) : 'Program TrainTracker'} />
+    <Header navigation={navigation} title={program.name} subtitle={program.scheduledAt ? `${formatFullDate(program.scheduledAt, { weekday: true })}, ${formatTime(program.scheduledAt)}` : 'Program TrainTracker'} />
 
     <Card style={{ flexDirection: 'row', paddingVertical: 14 }}>
       {[[program.targetDistanceMeters ? formatDistance(program.targetDistanceMeters) : '—', 'Target jarak'],
@@ -102,7 +102,7 @@ export default function RunScheduleScreen({ route, navigation }) {
             <Icon name="repeat" size={13} /><AppText variant="tinyStrong">Rute melingkar {formatDistance(assessment.loopRoute.distanceMeters)}</AppText></View>} />
       </View> : assessment.loopRouteNote && <Notice icon="repeat" title={assessment.loopRouteNote} onPress={plan === 'plus' ? undefined : () => navigation.navigate('PaketPlus')} />}
 
-      <SectionHeading right={<AppText variant="tiny" color={theme.colors.muted}>{formatDate(assessment.startAt)}</AppText>}>Risiko per jam</SectionHeading>
+      <SectionHeading right={<AppText variant="tiny" color={theme.colors.muted}>{formatFullDate(assessment.startAt, { weekday: true })}</AppText>}>Risiko per jam</SectionHeading>
       <HourlyRisk assessment={assessment} />
       <Card style={{ gap: 6 }}>
         <View style={layout.row}><Badge tone={assessment.area.riskTone}>Risiko {assessment.area.riskLevel.toLowerCase()}</Badge><AppText variant="tiny" color={theme.colors.muted}>radius {formatDistance(assessment.radiusMeters)} pada {formatTime(assessment.startAt)}</AppText></View>

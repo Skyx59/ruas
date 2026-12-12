@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
-import { AppText, Avatar, Badge, Button, Card, Chips, Feedback, Field, Header, IconButton, Notice, ProgressBar, Screen, layout } from '../components/ui';
+import { View } from 'react-native';
+import { AppText, Avatar, Badge, Button, Card, Chips, Header, IconButton, Notice, ProgressBar, Screen, layout } from '../components/ui';
 import { EmptyState, LoadingState, ResourceView } from '../components/states';
 import { TypeIcon } from '../components/incidents';
+import { ModerationDialog } from '../components/moderation';
 import { useAppContext } from '../hooks/useAppContext';
-import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
 import { ruas } from '../services';
 import { formatNumber, formatTime, initials } from '../utils/format';
-import { validateReason } from '../utils/validation';
 import { theme } from '../theme';
 
 /** Dua sisi bobot kejadian yang diperdebatkan: masih terjadi (hijau) dan sudah selesai (merah). */
@@ -25,22 +24,10 @@ export function WeightBars({ incident }) {
 
 const percent = value => `${formatNumber(value * 100, 0)}%`;
 
-/** Akun dengan rasio laporan terbantah tinggi; admin bisa memblokirnya dengan alasan. */
+/** Akun dengan rasio laporan terbantah tinggi; admin bisa memblokirnya lewat popup dengan catatan opsional. */
 function RiskyAccountCard({ account, onBlocked }) {
   const [blocking, setBlocking] = useState(false);
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState(null);
-  const action = useAction();
   const name = account.displayName || account.email || `Akun ${account.id.slice(0, 4)}`;
-  function block() {
-    const problem = validateReason(reason);
-    setError(problem);
-    if (problem) return;
-    Alert.alert(`Blokir ${name}?`, 'Akun langsung tidak bisa masuk dan semua sesinya diakhiri. Admin bisa mengaktifkannya lagi.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Blokir', style: 'destructive', onPress: () => action.run(() => ruas.blockUser(account.id, reason), () => { setBlocking(false); onBlocked(); }) },
-    ]);
-  }
   return <Card style={{ gap: 10 }}>
     <View style={layout.row}>
       <Avatar label={initials(name)} size={40} tone="warning" />
@@ -55,12 +42,9 @@ function RiskyAccountCard({ account, onBlocked }) {
       <AppText variant="tiny" color={theme.colors.muted}>{account.supported} terdukung</AppText>
     </View>
     <ProgressBar value={account.refutedRatio} max={1} color={theme.colors.danger} />
-    {account.isActive && !blocking && <Button title="Blokir akun" small variant="danger" onPress={() => setBlocking(true)} />}
-    {blocking && <>
-      <Field label="Alasan pemblokiran" placeholder="Contoh: laporan palsu berulang" value={reason} onChangeText={setReason} maxLength={500} error={error} />
-      <Feedback message={action.message} />
-      <View style={layout.row}><Button title="Batal" variant="outline" small onPress={() => setBlocking(false)} /><Button title="Blokir" variant="danger" small busy={action.busy} onPress={block} /></View>
-    </>}
+    {account.isActive && <Button title="Blokir akun" small variant="danger" icon="user-x" onPress={() => setBlocking(true)} />}
+    <ModerationDialog kind={blocking ? 'block' : null} name={name} onClose={() => setBlocking(false)}
+      onConfirm={note => ruas.blockUser(account.id, note).then(onBlocked)} />
   </Card>;
 }
 

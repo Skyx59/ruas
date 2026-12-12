@@ -23,8 +23,9 @@ tingkat Tersertifikasi (kuota laporan dan bobot laporan lebih besar).
     sertifikasi akun (GET /api/credibility/me).
  3. Layanan membuka sesi mitra di LumiSeal: POST /v1/sessions (header
     X-API-Key), dengan topik, tujuan belajar, versi panduan, konsep kunci
-    (incident_type, severity), dan masa berlaku 60 menit. Transkrip kosong;
-    pelapor yang memulai penjelasan.
+    (incident_type, severity), dan masa berlaku 60 menit. Sapaan pembuka Lumi
+    diambil lewat POST /v1/student/reply dan ditampilkan di awal transkrip
+    (bila gagal, sesi tetap berjalan tanpa sapaan).
  4. Tiap penjelasan pelapor (POST .../messages) diteruskan ke
     POST /v1/sessions/{id}/reply. LumiSeal menyimpan transkrip dan membalas
     dengan pertanyaan lanjutan Lumi.
@@ -49,7 +50,7 @@ GET  /api/health
      Publik. {"status": "ok"}
 
 POST /api/certifications/sessions
-     Token RUAS. 201 sesi mitra LumiSeal baru (ID psess_..., transkrip kosong).
+     Token RUAS. 201 sesi mitra LumiSeal baru (ID psess_..., dengan sapaan Lumi).
      200 bila sesi aktif yang belum kedaluwarsa (versi panduan sama) dipakai ulang.
      409 bila sudah tersertifikasi atau jeda 24 jam setelah gagal belum lewat.
 
@@ -103,6 +104,7 @@ Selesai dan dinilai:
 --------------------------------
 Partner API /v1, header X-API-Key (kuota 1000 request per hari per key).
   POST /v1/sessions            -> sesi pending: id, sessionUrl, expiresAt, messages []
+  POST /v1/student/reply       -> {text, replyType}: sapaan pembuka Lumi (transkrip kosong)
   POST /v1/sessions/{id}/reply -> {reply: {text, replyType}, session}; 409 bila tidak pending
   POST /v1/sessions/{id}/complete
                                -> sesi completed: score, assessment (overall,
@@ -134,4 +136,4 @@ Pemanggilan LumiSeal hanya ada di src/lumiseal.py.
 Arahkan tunnel antislop-int.stei.fun ke port 8100.
 
 Tes:
-  .venv/bin/python -m pytest -q        (45 tes)
+  .venv/bin/python -m pytest -q        (47 tes)

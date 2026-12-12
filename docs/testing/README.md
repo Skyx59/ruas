@@ -1,14 +1,31 @@
-# Laporan testing v1.0.0
+# Laporan Testing RUAS v1.0.0
 
-Pemeriksaan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker Desktop (Engine 29.4.3). Semua tes dijalankan di komputer pengembangan. STB tidak diakses dan tidak ada deploy. Putaran terakhir 9 Desember 2026, setelah rate limit gateway, `/environment/floods`, antrean moderasi, foto laporan (P2), sertifikasi LumiSeal, dan adapter TrainTracker `/partners/outdoor-profile`.
+| Item | Isi |
+| --- | --- |
+| Kelompok | RUAS, K01 (`antislop.stei.fun`) |
+| Anggota | A (Backend & Bisnis): _nama, NIM_; B (Mobile): _nama, NIM_ |
+| Tanggal laporan | _isi tanggal ekspor_ |
+| Versi | Core 1.0.0, layanan integrasi 1.0.0, aplikasi 1.0.0 (`Aplikasi_Release.apk`) |
+
+Laporan ini mencakup unit test (pytest dan Jest), pemeriksaan ujung ke ujung, pemeriksaan server production, tabel uji fungsional, dan uji integrasi API dengan kelompok lain. Unit test dijalankan di WSL2 (Linux x86_64), Python 3.12.3, Node.js 26.14.0, dan Docker Desktop (Engine 29.4.3). Jalankan ulang ketiga perintah di Ringkasan sebelum mengekspor laporan ke PDF, karena angkanya berubah bila kode berubah.
+
+### Lingkungan uji perangkat
+
+| Item | Isi |
+| --- | --- |
+| HP | _merek dan model_ |
+| Android | _versi_ |
+| APK | `Aplikasi_Release.apk`, build EAS profil `release-apk`, tanggal _isi_ |
+| Server | `https://antislop.stei.fun/api`, `https://antislop-int.stei.fun/api`, `https://oktoirghi.stei.fun/api` |
+| Jaringan | _Wi-Fi / data seluler_ |
 
 ## Ringkasan
 
 | Bagian | Perintah | Hasil |
 | --- | --- | --- |
-| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **407 lulus**, 0 gagal |
-| Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **45 lulus**, 0 gagal |
-| Mobile | `cd mobile && npm test` | **86 lulus** (8 suite), 0 gagal |
+| Core RUAS | `cd backend/core-service && .venv/bin/python -m pytest -q -W error::DeprecationWarning` | **408 lulus**, 0 gagal (12 Des) |
+| Layanan integrasi | `cd integration && .venv/bin/python -m pytest -q` | **47 lulus**, 0 gagal (12 Des) |
+| Mobile | `cd mobile && npm test` | **88 lulus** (8 suite), 0 gagal (12 Des) |
 | Bundle Android | `npx expo export --platform android` | Lulus (1.800 modul) |
 | Konfigurasi Expo | `npx expo config` dengan dan tanpa `GOOGLE_MAPS_ANDROID_API_KEY` | Key masuk ke konfigurasi Android hanya bila diisi, dan tidak tampil di konfigurasi publik |
 | Docker Compose | `docker compose config` (dengan dan tanpa profil `tunnel`) | Valid; container `tunnel` hanya ada bila profil diaktifkan |
@@ -42,7 +59,7 @@ Tes memakai SQLite dan direktori foto sementara, serta tiruan untuk sumber ekste
 | --- | --- | --- |
 | `test_health.py` | 3 | Health hanya `{"status": "ok"}`, konfigurasi kosong dicatat di log, daftar endpoint |
 | `test_lumiseal_adapter.py` | 21 | Partner API `/v1`: header `X-API-Key`, body `POST /v1/sessions`, pemetaan transkrip, skor, dan `misconceptionCodes`; `CONTRACT_UNAVAILABLE` bila URL atau key kosong; 503 saat jaringan, 5xx, atau kuota habis; 502 saat key ditolak atau respons tidak valid; 409 saat sesi berakhir di LumiSeal |
-| `test_sessions.py` | 21 | Validasi token lewat core, cek sertifikasi (409), sesi mitra tanpa identitas pelapor, pakai ulang sampai kedaluwarsa, pemilik sesi, batas pesan, sesi kedaluwarsa, minimal penjelasan, skor diteruskan ke core, lulus dan tidak lulus (ambang 75), finish ulang setelah core gagal memakai skor yang sama |
+| `test_sessions.py` | 23 | Validasi token lewat core, sapaan pembuka Lumi (dan sesi tetap berjalan bila sapaan gagal), cek sertifikasi (409), sesi mitra tanpa identitas pelapor, pakai ulang sampai kedaluwarsa, pemilik sesi, batas pesan, sesi kedaluwarsa, minimal penjelasan, skor diteruskan ke core, lulus dan tidak lulus (ambang 75), finish ulang setelah core gagal memakai skor yang sama |
 
 LumiSeal di tes adalah tiruan tingkat HTTP Partner API `/v1` yang mengikuti kontrak terdokumentasi ([lumiseal.md](../integration/lumiseal.md)). Alur juga dicoba ke LumiSeal asli (lihat di bawah).
 
@@ -58,6 +75,17 @@ LumiSeal di tes adalah tiruan tingkat HTTP Partner API `/v1` yang mengikuti kont
 | `photo.test.js` | Kompresi bertahap berhenti pada ukuran ≤ 500 KB pertama, foto kecil tidak diperbesar, gagal dengan pesan jelas bila tetap terlalu besar |
 | `geo.test.js` | Jarak haversine untuk aturan saksi 300 m |
 | `validation.test.js` | Akun, ganti password, laporan, rute, alasan moderasi, input lari, format angka dan cuaca |
+
+## Pemeriksaan server production (12 Desember 2026)
+
+Dicek dari luar lewat HTTPS, tanpa menulis data.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `GET /api/openapi.json` | `200`, versi 1.0.0; endpoint foto, `/environment/floods`, `/admin/moderation-queue`, `/places/autocomplete`, dan `/credibility/guide/pdf` tersedia; laporan menerima `position` |
+| `POST /api/routes/evaluate` (Bandung, kendaraan, seimbang) | `200`, 3 rute alternatif dengan risiko Rendah (ORS aktif) |
+| `GET /api/credibility/guide` dan `/guide/pdf` | `200`, versi 1.0, `application/pdf` |
+| `GET https://antislop-int.stei.fun/api/health` | `530` (layanan integrasi belum tersambung) |
 
 ## Pemeriksaan Docker dan ujung ke ujung (9 Desember 2026)
 
@@ -79,28 +107,43 @@ Core lewat gateway Nginx di port 18080 (Docker lokal), layanan integrasi lokal d
 
 ## Uji fungsional
 
-Kolom "Perangkat" diisi saat uji di HP dengan APK (Fase 2).
+Diisi saat uji di HP dengan APK release. Kolom "Otomatis/lokal" adalah hasil sebelum uji perangkat. Isi kolom "Perangkat" dengan Lulus/Gagal dan catatan singkat, dan kolom "Bukti" dengan nama screenshot atau log bila ada.
 
-| No | Skenario | Langkah | Hasil yang diharapkan | Lokal | Perangkat |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Registrasi dan login | Daftar akun baru, keluar, masuk lagi | Masuk ke Beranda, sesi tersimpan setelah aplikasi ditutup | Lulus (API) | |
-| 2 | Lapor kondisi jalan | Lapor dari lokasi sekarang | Kejadian baru muncul di peta | Lulus (API) | |
-| 3 | Lapor dengan foto | Pilih foto, kirim laporan | Foto terkompresi ≤ 500 KB, tampil di detail kejadian | Lulus (API) | |
-| 4 | Konfirmasi saksi | Akun lain dalam 300 m mengonfirmasi | Status kejadian naik | Lulus (tes otomatis) | |
-| 5 | Konfirmasi di luar radius | Akun > 300 m mengonfirmasi | Ditolak dengan pesan jarak | Lulus (tes otomatis) | |
-| 6 | Evaluasi rute | Pilih asal dan tujuan | Rute dengan skor risiko dan ETA | Menunggu `ORS_API_KEY` | |
-| 7 | Info banjir | Buka peta di area rawan | Titik banjir PetaBencana tampil | Lulus (API) | |
-| 8 | Sertifikasi (LumiSeal) | Jelaskan materi ke siswa virtual, selesai | Skor tampil; ≥ 75 menjadi tersertifikasi | Lulus (LumiSeal asli) | |
-| 9 | Jadwal lari (TrainTracker) | Tautkan akun TrainTracker | Sesi luar ruangan berikutnya dan saran jam aman | Lulus (tes otomatis) | |
-| 10 | Antrean moderasi | Masuk sebagai ADMIN, buka Antrean | Tab Diperdebatkan dan Akun berisiko, blokir akun | Lulus (API) | |
-| 11 | Langganan Plus | Checkout QRIS tiruan | Paket menjadi Plus | Lulus (Fase 6) | |
-| 12 | Batas request | Kirim request evaluasi rute beruntun | `429` dengan pesan tunggu | Lulus (gateway) | |
+| No | Skenario | Langkah | Hasil yang diharapkan | Otomatis/lokal | Perangkat | Bukti |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Registrasi dan login | Daftar akun baru, tutup aplikasi, buka lagi, lalu keluar | Masuk ke Home; sesi tersimpan setelah aplikasi ditutup; keluar kembali ke Login | Lulus (API, Jest) | | |
+| 2 | Validasi form | Kirim registrasi dengan email salah dan password pendek | Pesan galat di bawah field, request tidak dikirim | Lulus (Jest) | | |
+| 3 | Lapor kondisi jalan | Lapor dari lokasi sekarang | Kejadian muncul di Home dan Peta | Lulus (API) | | |
+| 4 | Lapor dengan foto | Pilih foto, kirim laporan | Foto terkompresi ≤ 500 KB, tampil di Detail Kejadian | Lulus (API) | | |
+| 5 | Aturan saksi | Pilih titik lebih dari 300 m dari posisi | Ditolak dengan pesan jarak | Lulus (pytest) | | |
+| 6 | Konfirmasi dan bobot | Jalankan `backend/scripts/seed-laporan-uji.sh`, buka kejadian banjir | Terkonfirmasi; "Masih terjadi: 3 warga, bobot 3"; "Sudah selesai: 1 warga, bobot 1" | Lulus (stack lokal) | | |
+| 7 | Rekomendasi rute | Pilih tujuan, bandingkan rute | Beberapa rute dengan ETA dan risiko terpisah | Lulus (STB, 12 Des) | | |
+| 8 | Rute memutar | Pilih rute yang melewati kejadian banjir uji | Ada rute "Memutar menghindari kejadian" | Lulus (pytest) | | |
+| 9 | Simpan rute | Ketuk bookmark, buka Rute Saya, ketuk lagi | Rute muncul di Rute Saya; ketuk lagi menghapusnya | Lulus (API) | | |
+| 10 | Rute aktif | Mulai rute, tutup dan buka aplikasi | Rute aktif tetap tampil di Home | | | |
+| 11 | Peta dan pencarian tempat | Cari jalan, filter jenis, tombol lokasi saya | Peta pindah ke tempat; zoom mengikuti laporan yang tampil | Lulus (pytest, pencarian tempat) | | |
+| 12 | Info banjir | Buka peta di area banjir PetaBencana | Titik banjir tampil | Lulus (API) | | |
+| 13 | Sertifikasi (LumiSeal) | Ajari Lumi minimal dua penjelasan, lalu selesai | Sapaan Lumi, skor tampil; skor ≥ 75 menjadi Tersertifikasi | Lulus (lokal, LumiSeal asli) | | |
+| 14 | Lari Aman (TrainTracker) | Masuk ke TrainTracker, buka jadwal | Jadwal luar ruangan, jarak dan pace, penilaian risiko | Lulus (Jest, contoh resmi) | | |
+| 15 | Antrean moderasi | Masuk sebagai ADMIN, buka Antrean | Tab Diperdebatkan dan Akun berisiko, blokir akun | Lulus (API) | | |
+| 16 | Langganan Plus | Checkout QRIS tiruan, kirim webhook uji | Paket menjadi Plus | Lulus (lokal) | | |
+| 17 | Ganti password | Ganti password dari Akun | Tetap masuk di HP ini; rute aktif tidak hilang | Belum diuji otomatis | | |
+| 18 | Batas request | Evaluasi rute beruntun | `429` dengan pesan tunggu | Lulus (gateway lokal) | | |
+| 19 | Tanpa jaringan | Aktifkan mode pesawat, buka Home dan Peta | Pesan galat dan tombol Coba lagi; aplikasi tidak crash | Lulus (Jest) | | |
+| 20 | Mitra tidak terjangkau | TrainTracker atau layanan integrasi mati | Banner kuning; jadwal TrainTracker dari cache terakhir | Lulus (Jest) | | |
+
+## Uji integrasi API dengan kelompok lain
+
+| Arah | Endpoint | Cara uji | Hasil | Bukti |
+| --- | --- | --- | --- | --- |
+| RUAS → LumiSeal | `POST /v1/sessions`, `/v1/student/reply`, `/v1/sessions/{id}/reply`, `/complete` | Sertifikasi dari aplikasi (no. 13) | Lokal lulus 9 Des; di production _isi_ | _isi_ |
+| RUAS → TrainTracker | `POST /auth/login`, `GET /partners/outdoor-profile` | Lari Aman dari aplikasi (no. 14) | _isi_ | _isi_ |
+| TrainTracker → RUAS | `GET /api/road-risks` dengan API key `mitra` | Dari aplikasi TrainTracker | _isi_ | _isi_ |
+| RUAS saat mitra mati | Timeout, `503`, cache | No. 20 | _isi_ | _isi_ |
 
 ## Belum diuji
 
-- Aplikasi di perangkat fisik dengan APK (GPS, peta native, kamera dan galeri, QR).
-- Rute nyata dari openrouteservice: `ORS_API_KEY` belum diisi, sehingga endpoint rute diuji dengan tiruan dan secara langsung menjawab `503 CONTRACT_UNAVAILABLE`.
-- TrainTracker dengan akun nyata (adapter diuji dengan contoh resmi `/partners/outdoor-profile`).
-- Mitra memanggil API RUAS lewat API key di server production.
-- Build image ARM64, migrasi pada data production, tunnel di dalam Compose, dan smoke test HTTPS di STB. Ini menunggu operator ([deployment](../deployment/README.md)).
-- Build APK dan signing EAS.
+- Uji perangkat dengan APK release (tabel uji fungsional, kolom "Perangkat").
+- Sertifikasi LumiSeal di production: menunggu layanan integrasi `antislop-int.stei.fun` hidup.
+- TrainTracker dengan akun nyata, dan TrainTracker memanggil Risk API RUAS dengan API key production.
+- Ketuk landmark (POI) di Apple Maps (iOS).

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, Button, Card, Feedback, Field, Header, InfoRow, Notice, Screen, SectionHeading, TextLink, layout } from '../components/ui';
+import { AppText, Button, Card, Feedback, Field, Header, InfoRow, Notice, Screen, SectionHeading, layout } from '../components/ui';
 import { IncidentReports } from '../components/reports';
+import { ModerationDialog } from '../components/moderation';
 import { ErrorState, LoadingState } from '../components/states';
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
@@ -12,36 +13,13 @@ import { validateReason } from '../utils/validation';
 import { theme } from '../theme';
 import { WeightBars } from './ModerationQueueScreen';
 
-/** Aksi ADMIN per laporan: hapus sebagai spam atau blokir akun pelapor. Keduanya wajib beralasan
- *  dan dicatat server di moderation_logs. */
-function ReportActions({ report, name, account, onDone }) {
-  const [mode, setMode] = useState(null);
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState(null);
-  const action = useAction();
+/** Aksi ADMIN per laporan: hapus sebagai spam (abu, hanya laporan ini) atau blokir akun pelapor (merah).
+ *  Keduanya membuka popup konfirmasi dengan catatan opsional; server mencatat aksinya di moderation_logs. */
+function ReportActions({ report, name, account, onOpen }) {
   const own = report.reporter?.id === account?.id;
-  const titles = { spam: 'Hapus laporan sebagai spam', block: `Blokir ${name}` };
-  function submit() {
-    const problem = validateReason(reason);
-    setError(problem);
-    if (problem) return;
-    const run = mode === 'spam' ? () => ruas.removeSpamReport(report.id, reason) : () => ruas.blockUser(report.reporter.id, reason);
-    Alert.alert(titles[mode], mode === 'spam'
-      ? 'Laporan disembunyikan, tidak lagi dihitung dalam status kejadian, dan dihitung sebagai laporan terbantah bagi pelapornya.'
-      : 'Akun langsung tidak bisa masuk dan semua sesinya diakhiri. Akun bisa diaktifkan lagi oleh admin.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: mode === 'spam' ? 'Hapus' : 'Blokir', style: 'destructive', onPress: () => action.run(run, () => { setMode(null); setReason(''); onDone(mode); }) },
-    ]);
-  }
-  if (!mode) return <View style={[layout.row, { gap: 14, marginTop: 4 }]}>
-    <TextLink color={theme.colors.danger} onPress={() => setMode('spam')}>Hapus sebagai spam</TextLink>
-    {report.reporter && !own && <TextLink color={theme.colors.danger} onPress={() => setMode('block')}>Blokir akun</TextLink>}
-  </View>;
-  return <View style={{ gap: 8, marginTop: 6 }}>
-    <AppText variant="tinyStrong" color={theme.colors.danger}>{titles[mode]}</AppText>
-    <Field placeholder="Alasan (dicatat di log moderasi)" value={reason} onChangeText={setReason} maxLength={500} error={error} />
-    <Feedback message={action.message} />
-    <View style={layout.row}><Button title="Batal" small variant="outline" onPress={() => { setMode(null); setError(null); }} /><Button title={mode === 'spam' ? 'Hapus laporan' : 'Blokir akun'} small variant="danger" busy={action.busy} onPress={submit} /></View>
+  return <View style={[layout.row, { gap: 8, marginTop: 6 }]}>
+    <Button title="Hapus sebagai spam" small variant="neutral" icon="trash-2" onPress={() => onOpen({ kind: 'spam', report, name })} />
+    {report.reporter && !own && <Button title="Blokir akun" small variant="danger" icon="user-x" onPress={() => onOpen({ kind: 'block', report, name })} />}
   </View>;
 }
 
@@ -50,6 +28,7 @@ const decisions = { resolved: 'Tetapkan Selesai', confirmed: 'Tetapkan Terkonfir
 export default function IncidentModerationScreen({ route, navigation }) {
   const { isAdmin, account } = useAppContext();
   const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState(null);
   const id = route.params?.incidentId;
   const incident = useResource(() => ruas.getIncident(id), [id], { enabled: isAdmin });
   // Batas rasio terbantah (refuted_max) dibaca dari server untuk menyorot pelapor; tidak disimpan di mobile.
@@ -90,13 +69,18 @@ export default function IncidentModerationScreen({ route, navigation }) {
           </Card>
           <SectionHeading right={<AppText variant="tiny" color={theme.colors.muted}>{item.reports.length} laporan</AppText>}>Laporan di dalam kejadian</SectionHeading>
           <IncidentReports reports={item.reports} refutedWarning={credibility.data?.progress?.refutedMax}
-            renderActions={(report, name) => <ReportActions report={report} name={name} account={account} onDone={kind => {
+            renderActions={(report, name) => <ReportActions report={report} name={name} account={account} onOpen={setPending} />} />
+          <Feedback message={notice} success />
+          <ModerationDialog kind={pending?.kind} name={pending?.name} onClose={() => setPending(null)} onConfirm={note => {
+            const { kind, report, name } = pending;
+            const run = kind === 'spam' ? ruas.removeSpamReport(report.id, note) : ruas.blockUser(report.reporter.id, note);
+            return run.then(() => {
               // Kejadian tanpa laporan tersisa tidak lagi ada di server, jadi kembali ke antrean.
-              if (kind === 'spam' && item.reports.length <= 1) return navigation.goBack();
+              if (kind === 'spam' && item.reports.length <= 1) { navigation.goBack(); return; }
               setNotice(kind === 'spam' ? 'Laporan dihapus sebagai spam.' : `${name} diblokir.`);
               incident.reload();
-            }} />} />
-          <Feedback message={notice} success />
+            });
+          }} />
           {open ? <>
             <Field label="Alasan keputusan" placeholder="Contoh: CCTV Dishub 08.40, air sudah surut" value={reason} onChangeText={setReason} multiline maxLength={500} inputStyle={{ minHeight: 70, textAlignVertical: 'top' }} error={reasonError} />
             <AppText variant="tiny" color={theme.colors.muted}>Hanya admin yang tidak ikut melapor atau mengonfirmasi kejadian ini yang dapat memutuskannya. Tingkat dan rasio terbantah pelapor dihitung server.</AppText>

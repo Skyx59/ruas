@@ -42,9 +42,9 @@ Pemetaan ada di `mobile/src/services/trainTrackerAdapter.js`, dan pemanggilannya
 
 | Hal | Isi |
 | --- | --- |
-| Kelompok | TrainTracker |
+| Kelompok | TrainTracker, kelompok OktoIrghi (K01): Muhammad Okto Huzainy dan Irghi Satya Priangga |
 | Base URL | `https://oktoirghi.stei.fun/api` |
 | Endpoint yang dipakai RUAS | `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/partners/outdoor-profile` |
 | Endpoint RUAS yang dipakai TrainTracker | Cuaca dan risiko jalan (dikonfirmasi ke kelompok TrainTracker); akses lewat API key `mitra` RUAS |
 | Batas pemanggilan | Login 10 kali per 15 menit (TrainTracker); API key mitra RUAS 1.000 request per hari |
-| Kontak | _diisi kelompok_ |
+| Kontak | _isi (email atau nomor yang disepakati)_ |

@@ -57,5 +57,13 @@ DEPARTURE_SUGGESTION_LIMIT = 3
 from src.modules.billing.constants import SAVED_ROUTE_LIMITS  # noqa: E402,F401
 
 # Lari aman
+RUNNING_RADIUS_MIN_METERS = 400
+RUNNING_RADIUS_MAX_METERS = 1_500
+"""Nilai awal usulan: area lari = jarak / pi (lintasan melingkar sepanjang jarak itu paling jauh sejauh
+diameternya dari titik mulai), dibatasi 400 m sampai 1,5 km. Sebelumnya setengah jarak lari, sehingga
+lari 10 km menilai radius 5 km."""
+RUNNING_EDGE_FACTOR = 0.5
+"""Nilai awal usulan: kejadian di tepi area lari dihitung setengah; kejadian di titik mulai dihitung penuh
+(turun linear menurut jarak)."""
 RUNNING_MAX_DISTANCE_METERS = 50_000
 RUNNING_MIN_DISTANCE_METERS = 500

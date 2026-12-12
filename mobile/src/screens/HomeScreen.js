@@ -4,6 +4,7 @@ import { ErrorState, EmptyState, LoadingState, ResourceView } from '../component
 import { IncidentCard } from '../components/incidents';
 import { useAppContext } from '../hooks/useAppContext';
 import { useResource } from '../hooks/useResource';
+import { useReloadOnFocus } from '../hooks/useReloadOnFocus';
 import { ruas } from '../services';
 import { modeLabels, preferenceLabels } from '../services/ruasAdapter';
 import { describeWeather, formatDistance, formatDuration, formatTime } from '../utils/format';
@@ -36,9 +37,9 @@ function weatherLocation(label) {
 function rainOutlook(current, hours) {
   if (describeWeather(current.weatherCode).rain) return 'Sedang hujan di sekitar Anda';
   const rainy = hours.find(hour => hour.value && describeWeather(hour.value.weatherCode).rain);
-  if (rainy) return `${describeWeather(rainy.value.weatherCode).label} sekitar pukul ${formatTime(rainy.at)}`;
+  if (rainy) return `${describeWeather(rainy.value.weatherCode).label} sekitar ${formatTime(rainy.at)}`;
   const last = [...hours].reverse().find(hour => hour.value);
-  return last ? `Tidak hujan sampai pukul ${formatTime(last.at)}` : null;
+  return last ? `Tidak hujan sampai ${formatTime(last.at)}` : null;
 }
 
 /** Cuaca saat ini dan empat jam berikutnya. Susunannya mengacu pada widget cuaca ponsel. */
@@ -46,26 +47,22 @@ function WeatherCard({ location, weather }) {
   const { current, hours } = weather;
   const description = describeWeather(current.weatherCode);
   const outlook = rainOutlook(current, hours);
-  const details = [
-    Number.isFinite(current.precipitationProbability) && `Peluang hujan ${Math.round(current.precipitationProbability)}%`,
-    Number.isFinite(current.windSpeed) && `Angin ${Math.round(current.windSpeed)} km/j`,
-  ].filter(Boolean);
+  // Satu baris keterangan di bawah suhu: ringkasan hujan beberapa jam ke depan dan peluang hujan saat ini.
+  const summary = [outlook, Number.isFinite(current.precipitationProbability) && `peluang hujan ${Math.round(current.precipitationProbability)}%`]
+    .filter(Boolean).join(', ');
   return <GradientCard colors={['#2D5BD0', '#4C7BE6']} style={{ gap: 12 }}>
     <View style={[layout.row, { gap: 5 }]}>
       <Icon name="navigation" size={12} color={theme.colors.surface} />
       <AppText variant="label" color={theme.colors.surface} numberOfLines={1} style={layout.flex}>{weatherLocation(location)}</AppText>
     </View>
-    <View style={[layout.between, { alignItems: 'flex-end' }]}>
-      <View style={{ gap: 2 }}>
-        <AppText style={{ fontFamily: theme.fonts.medium, fontSize: 54, lineHeight: 62, color: theme.colors.surface }}>{Number.isFinite(current.temperature) ? `${Math.round(current.temperature)}°` : '—'}</AppText>
-        {details.length > 0 && <AppText variant="tiny" color="#E4EBFF">{details.join(', ')}</AppText>}
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 1, paddingLeft: 12 }}>
+    <View style={layout.between}>
+      <AppText style={{ fontFamily: theme.fonts.medium, fontSize: 50, lineHeight: 58, color: theme.colors.surface }}>{Number.isFinite(current.temperature) ? `${Math.round(current.temperature)}°` : '—'}</AppText>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <Icon name={description.icon} size={30} color={theme.colors.surface} />
         <AppText variant="label" color={theme.colors.surface}>{description.label}</AppText>
-        {outlook && <AppText variant="tiny" color="#E4EBFF" style={{ textAlign: 'right' }}>{outlook}</AppText>}
       </View>
     </View>
+    {summary ? <AppText variant="tiny" color="#E4EBFF" style={{ marginTop: -6 }}>{summary}</AppText> : null}
     <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.25)' }} />
     <View style={layout.row}>{hours.map(hour => {
       const hourly = hour.value ? describeWeather(hour.value.weatherCode) : null;
@@ -116,6 +113,8 @@ export default function HomeScreen({ navigation }) {
   const coordinate = deviceLocation?.coordinate;
   const weather = useResource(() => loadWeather(coordinate), [coordinate?.latitude, coordinate?.longitude], { enabled: Boolean(coordinate) });
   const nearby = useResource(() => ruas.listIncidents({ coordinate, radius: NEARBY_RADIUS_METERS }), [coordinate?.latitude, coordinate?.longitude], { enabled: Boolean(coordinate) });
+  // Kejadian sekitar dimuat ulang setiap Home dibuka, misalnya setelah mengirim laporan dari tab Lapor.
+  useReloadOnFocus(nearby.reload);
   const name = account?.displayName || account?.email?.split('@')[0];
   return <Screen>
     <Header brand title={name ? `Halo, ${name}` : 'Halo'} trailing={isAdmin ? null : <IconButton icon="bell" accessibilityLabel="Peringatan" onPress={() => navigation.navigate('Peringatan')} />} />

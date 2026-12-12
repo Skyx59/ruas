@@ -8,7 +8,7 @@ LumiSeal adalah aplikasi *learning by teaching* milik kelompok lain: pengguna me
 
 1. Mobile memanggil `POST /api/certifications/sessions` dengan access token RUAS.
 2. Layanan ini memvalidasi token ke core (`GET /api/auth/me`), mengambil versi dan PDF panduan (`GET /api/credibility/guide`), dan memeriksa status sertifikasi akun (`GET /api/credibility/me`).
-3. Layanan membuka **sesi mitra** di LumiSeal (`POST /v1/sessions`, header `X-API-Key`) dengan topik, tujuan belajar, versi dan PDF panduan, konsep kunci `incident_type` dan `severity`, serta masa berlaku 60 menit. Transkrip awalnya kosong: pelapor yang memulai penjelasan.
+3. Layanan membuka **sesi mitra** di LumiSeal (`POST /v1/sessions`, header `X-API-Key`) dengan topik, tujuan belajar, versi dan PDF panduan, konsep kunci `incident_type` dan `severity`, serta masa berlaku 60 menit. Layanan juga meminta sapaan pembuka Lumi lewat `POST /v1/student/reply` dan menampilkannya di awal transkrip; bila gagal, sesi tetap berjalan tanpa sapaan.
 4. Setiap penjelasan pelapor (`POST /api/certifications/sessions/{id}/messages`) diteruskan ke `POST /v1/sessions/{id}/reply`. LumiSeal menyimpan transkrip dan mengembalikannya bersama pertanyaan lanjutan Lumi; salinannya disimpan di sini.
 5. Saat pelapor selesai (`POST /api/certifications/sessions/{id}/finish`), layanan memanggil `POST /v1/sessions/{id}/complete`. LumiSeal menilai sesi dan mengembalikan skor beserta penilaiannya, lalu skor `overall` diteruskan ke core (`POST /api/credibility/certifications`, API key `integrasi`) dengan ID sesi LumiSeal sebagai `session_id`.
 6. Core memutuskan hasilnya: **lulus bila skor minimal 75**. Masukan LumiSeal (miskonsepsi, `misconceptionCodes`, konsep yang perlu diperdalam, rekomendasi) dikembalikan ke aplikasi sebagai umpan balik dan tidak memengaruhi kelulusan.
@@ -22,7 +22,7 @@ Layanan ini menyimpan pemilik sesi, versi panduan, status, masa berlaku, dan sal
 | Method dan path | Akses | Keterangan |
 | --- | --- | --- |
 | GET `/api/health` | Publik | `{"status": "ok"}` bila penyimpanan siap, `503` bila tidak |
-| POST `/api/certifications/sessions` | Token RUAS | `201` sesi mitra LumiSeal baru (ID `psess_...`, transkrip kosong, `expires_at`). `200` bila akun masih punya sesi aktif yang belum kedaluwarsa untuk versi panduan yang sama (dipakai ulang). `409` bila akun sudah tersertifikasi untuk versi ini atau jeda 24 jam setelah gagal belum lewat |
+| POST `/api/certifications/sessions` | Token RUAS | `201` sesi mitra LumiSeal baru (ID `psess_...`, sapaan pembuka Lumi bila tersedia, `expires_at`). `200` bila akun masih punya sesi aktif yang belum kedaluwarsa untuk versi panduan yang sama (dipakai ulang). `409` bila akun sudah tersertifikasi untuk versi ini atau jeda 24 jam setelah gagal belum lewat |
 | GET `/api/certifications/sessions/{id}` | Token RUAS, pemilik | Sesi dan transkripnya |
 | POST `/api/certifications/sessions/{id}/messages` | Token RUAS, pemilik | Body `{"text": "..."}` (1–1.000 karakter). Mengembalikan sesi dengan pertanyaan lanjutan Lumi. Paling banyak 12 penjelasan per sesi; sesi kedaluwarsa `409` |
 | POST `/api/certifications/sessions/{id}/finish` | Token RUAS, pemilik | Minimal 2 penjelasan. Mengembalikan `certification` (hasil dari core) dan `feedback` (penilaian LumiSeal, termasuk `misconception_codes`) |
@@ -50,6 +50,7 @@ Partner API `/v1` dari OpenAPI LumiSeal 0.4.0 (`https://navyseal.stei.site/api/d
 
 - Semua panggilan memakai header `X-API-Key` (key mitra dari kelompok LumiSeal, kuota 1.000 request per hari).
 - `POST /v1/sessions` → sesi `pending` dengan `id`, `sessionUrl`, `expiresAt`, dan `messages` kosong.
+- `POST /v1/student/reply` dengan transkrip kosong → `{text, replyType}`, dipakai sebagai sapaan pembuka Lumi.
 - `POST /v1/sessions/{id}/reply` `{text}` → `{reply: {text, replyType}, session}`.
 - `POST /v1/sessions/{id}/complete` → sesi `completed` dengan `score`, `assessment` (`overall`, `conceptualAccuracy`, `completeness`, `clarity`, `useOfExamples`, `misconceptions[]`, `conceptsToImprove[]`, `recommendations[]`) dan `misconceptionCodes`. Bisa dipanggil ulang dengan hasil yang sama.
 - Error `{"error": "<teks>"}`: `401` key salah, `404` sesi tidak ada, `409` sesi tidak lagi `pending`, `429` kuota habis.

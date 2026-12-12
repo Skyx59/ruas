@@ -14,7 +14,7 @@ from pydantic import (
 
 from src.modules.billing.plans import PlanSummary
 from src.modules.credibility.standing import ContributorStanding
-from src.modules.moderation.models import Reason
+from src.modules.moderation.models import Note, Reason
 
 from .constants import (
     API_CLIENT_KINDS,
@@ -128,7 +128,7 @@ class UserStatusUpdate(BaseModel):
     )
 
     status: Literal["active", "blocked"]
-    reason: Reason
+    reason: Note = ""
 
 
 ApiClientKind = Literal[API_CLIENT_KINDS]

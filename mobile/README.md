@@ -124,10 +124,11 @@ Untuk penilai, gunakan akun data uji yang dibuat operator di server produksi (bu
 
 | Peran | Email | Password |
 | --- | --- | --- |
-| Pelapor (USER) | _diisi setelah deploy_ | _diisi setelah deploy_ |
-| Moderator (ADMIN) | _diisi setelah deploy_ | _diisi setelah deploy_ |
+| Pelapor (USER) | _isi_ | _isi_ |
+| Moderator (ADMIN) | _isi_ | _isi_ |
+| TrainTracker (untuk Lari Aman) | _isi, dari kelompok TrainTracker_ | _isi_ |
 
-Akun USER juga bisa dibuat sendiri dari layar Registrasi. Akun ADMIN hanya dibuat lewat CLI di server.
+Server produksi `https://antislop.stei.fun/api` sudah berjalan v1.0.0. Akun USER juga bisa dibuat sendiri dari layar Registrasi. Akun ADMIN hanya dibuat lewat CLI di server (`python -m src.modules.identity.cli`). Data kejadian uji di sekitar lokasi demo bisa dibuat dengan `backend/scripts/seed-laporan-uji.sh`.
 
 ## Batasan v1.0.0
 

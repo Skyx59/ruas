@@ -314,7 +314,7 @@ def test_running_assessment_and_better_hours(world):
         "latitude": A[0], "longitude": A[1], "start_at": start.isoformat(),
         "average_distance_meters": 5000, "pace_minutes_per_km": 6,
     }, headers=runner.headers).json()
-    assert body["radius_meters"] == 2500 and body["duration_minutes"] == 30
+    assert body["radius_meters"] == 1500 and body["duration_minutes"] == 30  # 5 km / pi, batas atas 1,5 km
     assert body["area"]["weather_risk"] == 4 and body["area"]["risk_level"] == "Tinggi"
     assert body["better_hours"] and all(h["risk_score"] < 4 for h in body["better_hours"])
     assert body["loop_route"] is None and "Plus" in body["loop_route_note"]
@@ -470,3 +470,20 @@ def test_single_route_through_an_incident_gets_an_alternative_around_it(world):
 def test_routes_without_incidents_are_not_asked_again(world):
     world.evaluate()
     assert len(world.ors.directions_calls()) == 1
+
+
+def test_running_counts_nearby_incidents_more_and_ignores_far_ones(world):
+    runner = world.account("pelari.dekat")
+    reporter = world.account("pelapor.lari")
+    start = (datetime.now(UTC) + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
+    world.report(reporter, meters_north(A[0], 200), A[1], "flood", "medium")     # 200 m dari titik mulai
+    world.report(reporter, meters_north(A[0], 2400), A[1], "traffic", "high")   # 2,4 km, di luar area lari 5 km
+    body = world.client.post("/api/running/assess", json={
+        "latitude": A[0], "longitude": A[1], "start_at": start.isoformat(),
+        "average_distance_meters": 5000, "pace_minutes_per_km": 6,
+    }, headers=runner.headers).json()
+    hazards = body["area"]["hazards"]
+    assert [h["incident_type"] for h in hazards] == ["flood"]
+    # medium 2 x unconfirmed 0,3 = 0,6; di 200 m dari radius 1.500 m bobotnya 1 - 0,5 x 0,1333
+    assert body["area"]["incident_risk"] == round(0.6 * (1 - 0.5 * 200 / 1500), 4)
+    assert body["area"]["reasons"][0] == "Banjir sedang (belum terkonfirmasi), 200 m dari titik."

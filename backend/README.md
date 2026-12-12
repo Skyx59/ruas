@@ -67,11 +67,12 @@ Akses: P = publik, L = login (token), U = USER (bukan ADMIN), A = ADMIN, K = X-A
 | PATCH | `/incidents/{id}/resolution` | A | Putuskan kejadian `disputed` |
 | GET | `/credibility/me` | L | Tingkat pelapor, kuota, progres |
 | GET | `/credibility/guide` | P | Versi dan URL PDF panduan pelapor |
+| GET | `/credibility/guide/pdf` | P | PDF Panduan Pelaporan RUAS versi 1.0 |
 | POST | `/credibility/certifications` | K | Hasil sertifikasi dari layanan integrasi |
 | GET | `/environment/weather` | P | Cuaca per jam (Open-Meteo) |
 | GET | `/environment/floods` | P | Laporan banjir PetaBencana 6 jam terakhir |
 | GET | `/places/search`, `/places/autocomplete` | L | Cari tempat (ORS) |
-| POST | `/routes/evaluate` | P | Rute dengan ETA dan skor risiko |
+| POST | `/routes/evaluate` | P | Rute alternatif dengan ETA dan skor risiko, termasuk rute memutar yang menghindari kejadian |
 | GET | `/road-risks` | L atau K | Risk API: risiko area pada jam tertentu |
 | GET, POST, DELETE | `/saved-routes` | U | Rute tersimpan (Gratis 1, Plus 10) |
 | GET | `/alerts` | U (Plus) | Peringatan risiko rute tersimpan |
@@ -117,7 +118,7 @@ curl -X POST -H "Content-Type: application/json" \
        "destination":{"latitude":-6.9026,"longitude":107.6188},
        "mode":"driving","preference":"safest"}' \
   https://antislop.stei.fun/api/routes/evaluate
-# → routes[]: eta_seconds, distance_meters, risk_score, risk_level, hazards, reasons, geometry
+# → routes[]: eta_seconds, distance_meters, risk_score, risk_level, hazards, reasons, avoids_hazards, geometry
 ```
 
 Risk API untuk mitra:

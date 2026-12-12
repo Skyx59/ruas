@@ -4,12 +4,28 @@ RUAS, LumiSeal, dan TrainTracker adalah aplikasi independen dengan backend, data
 
 | Mitra | Arah | Dipakai untuk | Tempat integrasi | Status |
 | --- | --- | --- | --- | --- |
-| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Terhubung ke Partner API LumiSeal `/v1` (sesi mitra dengan `X-API-Key`); diuji ujung ke ujung 9 Desember 2026 |
+| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Kode terhubung ke Partner API LumiSeal `/v1` (`X-API-Key`), diuji ujung ke ujung secara lokal 9 Desember 2026. `https://antislop-int.stei.fun` belum hidup (12 Desember: HTTP 530) |
 | [TrainTracker](traintracker.md) | RUAS memakai TrainTracker | Jadwal luar ruangan dan ringkasan lari untuk Lari Aman | Langsung dari mobile dengan token pengguna | Terhubung ke Open Host Service TrainTracker (`GET /partners/outdoor-profile`) |
-| TrainTracker | TrainTracker memakai RUAS | Kondisi luar ruangan (cuaca dan risiko jalan) di aplikasi mereka | Core RUAS, header `X-API-Key` | Menunggu API key `mitra` setelah deploy v1.0.0 |
+| TrainTracker | TrainTracker memakai RUAS | Kondisi luar ruangan (cuaca dan risiko jalan) di aplikasi mereka | Core RUAS, header `X-API-Key` untuk risiko jalan | Core v1.0.0 sudah di STB (12 Desember). API key `mitra` untuk TrainTracker: _belum dibuat_ |
 | Kelompok lain | Kelompok lain memakai RUAS | Risk API (`GET /api/road-risks`) | Core RUAS, header `X-API-Key` | Tersedia; key dibuat ADMIN (jenis `mitra` 1.000 per hari, `bisnis` 50.000 per hari) |
 
 Layanan pihak ketiga (bukan kelompok) dipakai core di balik adapter: openrouteservice (rute dan geocoding), Open-Meteo (cuaca), PetaBencana (laporan banjir), dan penyedia QRIS (saat ini tiruan). Rinciannya ada di [DDD](../ddd/README.md).
+
+## Akses untuk kelompok lain
+
+Spek meminta setiap kelompok menyediakan API publik, dokumentasi, API key, dan satu akun uji.
+
+| Hal | Isi |
+| --- | --- |
+| Base URL | `https://antislop.stei.fun/api` |
+| Dokumentasi | Swagger UI `https://antislop.stei.fun/api/docs`, [kontrak API](../api/README.md), [Panduan Cepat curl](../api/panduan-cepat.md), `backend/README.pdf` |
+| Endpoint utama untuk mitra | `GET /api/road-risks` (Risk API, `X-API-Key`), `GET /api/incidents` dan `GET /api/environment/weather` (publik, dibatasi rate limit) |
+| Cara meminta API key | Hubungi tim RUAS (kontak di bawah). ADMIN membuat key jenis `mitra` lewat layar API Key Mitra atau `POST /api/admin/api-keys`; key dikirim sekali secara pribadi, tidak ditulis di repo |
+| Kuota | `mitra` 1.000 request per hari, `bisnis` 50.000 per hari, direset tengah malam WIB; sisa kuota di `GET /api/developer/usage` |
+| Pencabutan | Key dicabut per kelompok tanpa memengaruhi kelompok lain; pemanggilan dengan key yang dicabut menjawab `401` |
+| Akun uji | Email: _isi_; password: _isi_ (akun USER khusus uji, tanpa data pribadi) |
+| Kontak tim RUAS | _isi_ |
+| Laporan bug | GitHub Issue di `https://github.com/Skyx59/ruas/issues` |
 
 ## Prinsip
 

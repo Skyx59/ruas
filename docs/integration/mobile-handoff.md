@@ -24,6 +24,7 @@ Ringkasan untuk anggota kelompok dan mitra tentang apa yang dipakai aplikasi mob
 | --- | --- |
 | Kelompok LumiSeal dan TrainTracker | Nama kontak untuk dokumen kesepakatan |
 | Kelompok TrainTracker | Akun uji untuk demo Lari Aman, dan konfirmasi endpoint RUAS yang mereka pakai |
-| Operator build | Key Google Maps (dibatasi ke package `fun.stei.antislop.ruas` dan SHA-1) dan signing EAS untuk APK |
+| Operator build | Key Google Maps (dibatasi ke package `fun.stei.antislop.ruas` dan SHA-1 keystore EAS, billing Google Cloud aktif). Keystore EAS sudah dibuat |
+| Operator server | Layanan integrasi `antislop-int.stei.fun` (12 Des masih `530`) dan API key `integrasi` |
 
 Perubahan dari versi sebelumnya: Faskes (Health) dan StepSafe dihapus dari aplikasi dan dokumentasi; mitra v1.0.0 adalah LumiSeal dan TrainTracker.
