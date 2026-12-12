@@ -124,3 +124,16 @@ def test_full_storage_refuses_new_photos(anonymous, people, monkeypatch):
     response = upload(anonymous, owner, second["id"])
     assert response.status_code == 507 and response.json()["error"]["code"] == "insufficient_storage"
     assert upload(anonymous, owner, first["id"]).status_code == 201  # replacing your own photo still fits
+
+
+def test_hand_built_multipart_body_from_the_mobile_app_is_accepted(anonymous, people):
+    # Bentuk body yang sama persis dengan multipartJpeg() di mobile (expo/fetch tidak mendukung FormData uri).
+    owner = people("pelapor.manual")
+    report = create_report(anonymous, owner)
+    boundary = "ruas-18c2f0a1b2c3d4e5"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"laporan.jpg\"\r\n"
+            f"Content-Type: image/jpeg\r\n\r\n").encode() + JPEG + f"\r\n--{boundary}--\r\n".encode()
+    response = anonymous.post(f"/api/road-reports/{report['id']}/photo", content=body,
+                              headers={**owner.headers, "Content-Type": f"multipart/form-data; boundary={boundary}"})
+    assert response.status_code == 201, response.text
+    assert anonymous.get(f"/api/road-reports/{report['id']}/photo").content == JPEG

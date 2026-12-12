@@ -1,4 +1,4 @@
-import { createRuasApi, moderationQueueFrom, credibilityFrom, incidentDetailFrom, incidentFrom, profileFrom, routeEvaluationFrom } from '../services/ruasAdapter';
+import { createRuasApi, multipartJpeg, moderationQueueFrom, credibilityFrom, incidentDetailFrom, incidentFrom, profileFrom, routeEvaluationFrom } from '../services/ruasAdapter';
 
 const incident = {
   id: '6f1c2b8e-1111-4a2b-9c3d-000000000001', incident_type: 'flood', severity: 'medium', latitude: -6.91, longitude: 107.61,
@@ -280,3 +280,22 @@ describe('antrean moderasi (ADMIN)', () => {
   });
 });
 
+
+describe('unggah foto laporan', () => {
+  test('body multipart disusun sendiri: satu file JPEG bernama laporan.jpg', () => {
+    const { body, contentType } = multipartJpeg('photo', 'laporan.jpg', new Uint8Array([0xff, 0xd8, 0xff]), 'batas');
+    expect(contentType).toBe('multipart/form-data; boundary=batas');
+    const text = new TextDecoder('latin1').decode(body);
+    expect(text).toBe('--batas\r\nContent-Disposition: form-data; name="photo"; filename="laporan.jpg"\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8\xff\r\n--batas--\r\n');
+  });
+
+  test('foto dikirim sebagai byte dengan Content-Type multipart, tanpa FormData', async () => {
+    const client = fakeClient({ 'POST /road-reports/r1/photo': { report_id: 'r1', bytes: 3 } });
+    const api = createRuasApi({ client, session: fakeSession() });
+    await api.uploadReportPhoto('r1', { uri: 'file:///foto.jpg' }, async () => new Uint8Array([1, 2, 3]).buffer);
+    const options = client.request.mock.calls[0][1];
+    expect(options.binary).toBeInstanceOf(Uint8Array);
+    expect(options.multipart).toBeUndefined();
+    expect(options.headers['Content-Type']).toMatch(/^multipart\/form-data; boundary=ruas-/);
+  });
+});

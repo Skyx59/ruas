@@ -86,8 +86,10 @@ function TeachingChat({ navigation, initial, onFinished }) {
     {partnerError && <PartnerBanner title="LumiSeal tidak dapat dihubungi" detail={`${partnerError.message} Penjelasan Anda belum terkirim; coba lagi.`} />}
     <Feedback message={send.message || finish.message} />
     <View style={[layout.row, { alignItems: 'flex-end' }]}>
-      <Field style={layout.flex} placeholder={session.explanations ? 'Lanjutkan penjelasan Anda…' : 'Jelaskan jenis kejadian dan tingkat keparahan…'} value={text} onChangeText={setText}
-        multiline maxLength={MESSAGE_MAX} inputStyle={{ maxHeight: 110, textAlignVertical: 'top' }} editable={!send.busy && !finish.busy} />
+      {/* Tinggi kolom sama dengan tombol kirim (42) dan bertambah saat teks lebih dari satu baris. */}
+      <Field style={layout.flex} placeholder="Tulis penjelasan…" value={text} onChangeText={setText}
+        multiline maxLength={MESSAGE_MAX} rowStyle={{ minHeight: 42, paddingHorizontal: 12 }}
+        inputStyle={{ minHeight: 40, maxHeight: 110, paddingVertical: 10, textAlignVertical: 'center' }} editable={!send.busy && !finish.busy} />
       <IconButton filled icon={send.busy ? 'loader' : 'send'} accessibilityLabel="Kirim penjelasan" onPress={submit} />
     </View>
     <View style={layout.between}>

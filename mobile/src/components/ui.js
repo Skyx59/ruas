@@ -125,11 +125,11 @@ export function SectionHeading({ children, action, onAction, right }) {
   </View>;
 }
 
-export function Field({ label, error, password = false, icon, style, inputStyle, hint, ...props }) {
+export function Field({ label, error, password = false, icon, style, inputStyle, rowStyle, hint, ...props }) {
   const [visible, setVisible] = useState(false);
   return <View style={[styles.fieldGroup, style]}>
     {label && <AppText variant="label">{label}</AppText>}
-    <View style={[styles.inputRow, error && { borderColor: theme.colors.danger }]}>
+    <View style={[styles.inputRow, rowStyle, error && { borderColor: theme.colors.danger }]}>
       {icon && <Icon name={icon} size={18} color={theme.colors.muted} />}
       <TextInput {...props} accessibilityLabel={props.accessibilityLabel || label || props.placeholder} placeholderTextColor={theme.colors.muted} secureTextEntry={password && !visible} style={[styles.input, inputStyle]} />
       {password && <Pressable accessibilityRole="button" accessibilityLabel={visible ? 'Sembunyikan password' : 'Tampilkan password'} onPress={() => setVisible(value => !value)} hitSlop={10}><Icon name={visible ? 'eye-off' : 'eye'} size={19} color={theme.colors.muted} /></Pressable>}

@@ -328,6 +328,18 @@ export function apiClientFrom(value) {
 
 const point = value => ({ latitude: value.coordinate.latitude, longitude: value.coordinate.longitude, label: value.label?.trim().slice(0, 200) || null });
 
+/** Body multipart/form-data dengan satu file JPEG, tanpa bergantung pada implementasi FormData. */
+export function multipartJpeg(field, filename, bytes, boundary = `ruas-${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`) {
+  const encoder = new TextEncoder();
+  const head = encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${filename}"\r\nContent-Type: image/jpeg\r\n\r\n`);
+  const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
+  const body = new Uint8Array(head.length + bytes.length + tail.length);
+  body.set(head, 0);
+  body.set(bytes, head.length);
+  body.set(tail, head.length + bytes.length);
+  return { body, contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
 /** Mengganti pesan umum dengan pesan khusus operasi, berdasarkan status HTTP. */
 export const ADMIN_MODERATES_ONLY = 'Akun admin khusus moderasi. Gunakan akun pengguna untuk fitur ini.';
 const isAdminRefusal = error => /moderation only/i.test(error?.serverMessage || '');
@@ -466,10 +478,11 @@ export function createRuasApi({ client, session }) {
       return reportFrom(created);
     },
     /** Foto laporan (P2): satu JPG terkompres (≤ 500 KB), hanya oleh pelapornya. */
-    async uploadReportPhoto(reportId, photo) {
-      const body = new FormData();
-      body.append('photo', { uri: photo.uri, name: 'laporan.jpg', type: 'image/jpeg' });
-      return explain(authed(`/road-reports/${encodeURIComponent(reportId)}/photo`, { method: 'POST', multipart: body, timeoutMs: 30000 }), {
+    async uploadReportPhoto(reportId, photo, readFile = uri => fetch(uri).then(response => response.arrayBuffer())) {
+      // Expo SDK 58 memakai expo/fetch sebagai fetch global, yang tidak mendukung lampiran gaya React Native
+      // ({ uri, name, type }) di FormData: request gagal sebelum terkirim. Body multipart disusun sendiri.
+      const { body, contentType } = multipartJpeg('photo', 'laporan.jpg', new Uint8Array(await readFile(photo.uri)));
+      return explain(authed(`/road-reports/${encodeURIComponent(reportId)}/photo`, { method: 'POST', binary: body, headers: { 'Content-Type': contentType }, timeoutMs: 30000 }), {
         403: 'Hanya pelapor yang bisa menambahkan foto ke laporan ini.',
         409: 'Kejadian ini sudah tidak aktif, jadi foto tidak bisa ditambahkan.',
         413: 'Foto lebih dari 500 KB. Pilih foto lain.',

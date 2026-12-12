@@ -73,7 +73,7 @@ export function createApiClient(baseUrl, serviceName) {
       if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
         throw new Error('Path API harus relatif terhadap base URL dan diawali satu garis miring.');
       }
-      const { method = 'GET', headers = {}, json, form, multipart, query, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
+      const { method = 'GET', headers = {}, json, form, multipart, binary, query, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options;
       if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('Batas waktu request harus positif.');
       const search = query ? Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== '')
         .flatMap(([key, value]) => (Array.isArray(value) ? value : [value]).map(item => `${encodeURIComponent(key)}=${encodeURIComponent(item)}`)).join('&') : '';
@@ -82,6 +82,8 @@ export function createApiClient(baseUrl, serviceName) {
       else if (form !== undefined) { init.headers['Content-Type'] = 'application/x-www-form-urlencoded'; init.body = encodeForm(form); }
       // FormData: Content-Type beserta boundary diisi fetch sendiri.
       else if (multipart !== undefined) init.body = multipart;
+      // Body byte yang sudah jadi (mis. multipart buatan sendiri); Content-Type diberikan pemanggil lewat headers.
+      else if (binary !== undefined) init.body = binary;
 
       const controller = new AbortController();
       const cancel = () => controller.abort();
