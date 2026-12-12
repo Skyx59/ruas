@@ -45,14 +45,22 @@ function KeyCard({ item, onRevoked }) {
   </Card>;
 }
 
+/** Key disensor di layar; tombol salin di kanan menyalin key lengkap ke clipboard. */
+const maskKey = key => (key.length > 16 ? `${key.slice(0, 12)}••••••••${key.slice(-4)}` : '••••••••');
+
 function CreatedKey({ created, onDone }) {
   const [copied, setCopied] = useState(false);
   return <Card style={{ gap: 10, borderColor: theme.colors.success }}>
     <AppText variant="heading">Key untuk {created.name}</AppText>
-    <Notice tone="warning" icon="alert-triangle" title="Simpan sekarang" detail="Key ini hanya ditampilkan sekali. Kirim lewat kanal aman ke kelompok terkait." />
-    <Pressable accessibilityRole="button" accessibilityLabel="Salin API key" onPress={() => Clipboard.setStringAsync(created.apiKey).then(() => setCopied(true))} style={[layout.row, { padding: 10, borderRadius: 10, backgroundColor: theme.colors.background }]}>
-      <AppText variant="caption" selectable style={layout.flex}>{created.apiKey}</AppText><Icon name={copied ? 'check' : 'copy'} size={16} color={copied ? theme.colors.success : theme.colors.muted} />
-    </Pressable>
+    <Notice tone="warning" icon={null} title="Simpan sekarang" detail="Key hanya ditampilkan sekali. Salin, lalu kirim lewat kanal aman ke kelompok terkait." />
+    <View style={[layout.row, { paddingLeft: 12, paddingVertical: 4, paddingRight: 4, borderRadius: 10, backgroundColor: theme.colors.background }]}>
+      <AppText variant="caption" numberOfLines={1} style={layout.flex}>{maskKey(created.apiKey)}</AppText>
+      <Pressable accessibilityRole="button" accessibilityLabel="Salin API key" hitSlop={6} onPress={() => Clipboard.setStringAsync(created.apiKey).then(() => setCopied(true))}
+        style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={copied ? 'check' : 'copy'} size={18} color={copied ? theme.colors.success : theme.colors.primary} />
+      </Pressable>
+    </View>
+    {copied && <AppText variant="tiny" color={theme.colors.success}>Key lengkap sudah disalin.</AppText>}
     <Button title="Sudah disimpan" onPress={onDone} />
   </Card>;
 }

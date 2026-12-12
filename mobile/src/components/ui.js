@@ -194,7 +194,7 @@ export function Badge({ children, tone = 'primary', icon, style }) {
 export function Notice({ title, detail, icon = 'info', tone = 'primary', onPress, trailing }) {
   const palette = { primary: [theme.colors.soft, theme.colors.primary], warning: [theme.colors.warningSoft, theme.colors.warningText], danger: [theme.colors.dangerSoft, theme.colors.dangerText], success: [theme.colors.successSoft, theme.colors.success] }[tone];
   const content = <View style={[styles.notice, { backgroundColor: palette[0] }]}>
-    <Icon name={icon} size={18} color={palette[1]} style={{ marginTop: 1 }} />
+    {icon ? <Icon name={icon} size={18} color={palette[1]} style={{ marginTop: 1 }} /> : null}
     <View style={styles.flex}>
       {title && <AppText variant="label" color={tone === 'primary' ? theme.colors.dark : palette[1]}>{title}</AppText>}
       {detail && <AppText variant="tiny" color={tone === 'primary' ? theme.colors.muted : palette[1]} style={title && { marginTop: 2 }}>{detail}</AppText>}

@@ -7,16 +7,6 @@ export const secureTokenStore = {
   remove: key => SecureStore.deleteItemAsync(key),
 };
 
-/** Penyimpanan token di memori saja: hilang saat aplikasi ditutup, sehingga pengguna selalu masuk ulang. */
-export function memoryTokenStore() {
-  const values = new Map();
-  return {
-    get: async key => values.get(key) ?? null,
-    set: async (key, value) => { values.set(key, value); },
-    remove: async key => { values.delete(key); },
-  };
-}
-
 /** Menjalankan satu proses untuk banyak pemanggil sekaligus; pemanggil berikutnya menunggu hasil yang sama. */
 export function singleFlight(task) {
   let running = null;

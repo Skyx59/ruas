@@ -38,6 +38,23 @@ export function formatMoment(value, now = new Date()) {
   return `${formatDate(date, { weekday: false })} ${formatTime(date)}`;
 }
 
+const fullMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/** Tanggal lengkap, mis. "11 Januari 2027". */
+export function formatFullDate(value) {
+  const date = toDate(value);
+  return valid(date) ? `${date.getDate()} ${fullMonths[date.getMonth()]} ${date.getFullYear()}` : '—';
+}
+
+/** Tanggal dan jam, mis. "9 Des 14.30" (tahun ditulis bila bukan tahun ini). */
+export function formatDateTime(value, now = new Date()) {
+  const date = toDate(value);
+  if (!valid(date)) return '—';
+  const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`;
+  return `${formatDate(date, { weekday: false })}${year} ${formatTime(date)}`;
+}
+
+/** "baru saja", "12 menit lalu", "3 jam lalu"; lewat 24 jam menjadi tanggal dan jam aslinya. */
 export function relativeTime(value, now = new Date()) {
   const date = toDate(value);
   if (!valid(date)) return '—';
@@ -46,7 +63,7 @@ export function relativeTime(value, now = new Date()) {
   if (minutes < 60) return `${minutes} menit lalu`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} jam lalu`;
-  return formatDate(date, { weekday: false });
+  return formatDateTime(date, now);
 }
 
 export function formatDuration(seconds) {

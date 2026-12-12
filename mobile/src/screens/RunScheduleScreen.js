@@ -79,13 +79,13 @@ export default function RunScheduleScreen({ route, navigation }) {
       </View>)}
     </Card>
 
-    <Notice icon="calendar" detail="Jadwal lari diubah di aplikasi TrainTracker. RUAS hanya membaca jadwal dan menilai risikonya; jam di bawah dipakai untuk penilaian ini saja." />
     <Card style={{ gap: 10 }}>
       <View style={layout.between}><View style={layout.flex}><AppText variant="tiny" color={theme.colors.muted}>Titik mulai</AppText><AppText variant="label" numberOfLines={1}>{start?.label || 'Belum dipilih'}</AppText></View>
         <TextLink onPress={() => navigation.navigate('PilihLokasi', { selection: 'run' })}>Ubah</TextLink></View>
       <Feedback message={errors.location} />
       <AppText variant="tiny" color={theme.colors.muted}>Jam mulai</AppText>
       <Chips scroll options={[...new Set([startAt, ...hours])].sort().map(value => ({ value, label: formatTime(value) }))} value={startAt} onChange={setStartAt} />
+      <AppText variant="tiny" color={theme.colors.muted}>Jam ini hanya untuk penilaian. Jadwal tetap diubah di aplikasi TrainTracker.</AppText>
       <View style={layout.row}>
         <Field style={layout.flex} label="Jarak rata-rata (km)" value={distanceKm} onChangeText={setDistanceKm} keyboardType="decimal-pad" error={errors.distance} />
         <Field style={layout.flex} label="Pace (menit:detik per km)" value={pace} onChangeText={setPace} placeholder="6:12" error={errors.pace} />

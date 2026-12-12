@@ -77,6 +77,7 @@ class FakeLumiSeal:
         self.codes = ["severity"]
         self.down = False
         self.status = None         # HTTP status to answer every call with, e.g. 401 or 429
+        self.opening_down = False  # only the opening greeting fails
 
     def __call__(self, method, url, params=None, body=None, headers=None, timeout=None):
         self.calls.append(SimpleNamespace(method=method, url=url, body=body, headers=headers or {}))
@@ -87,6 +88,11 @@ class FakeLumiSeal:
         assert (headers or {}).get("X-API-Key") == LUMISEAL_KEY
         path = url.removeprefix(LUMISEAL)
         now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        if path == "/v1/student/reply":
+            if self.opening_down:
+                raise UpstreamError("HTTP 503", 503, {"error": "Sedang sibuk."})
+            assert body["messages"] == []
+            return {"text": "Halo! Aku Lumi. Boleh mulai jelasin?", "replyType": "clarify"}
         if path == "/v1/sessions":
             session = {"id": f"psess_{uuid.uuid4()}", "partnerKeyId": "key_test", **body, "hasCallback": False,
                        "status": "pending", "sessionUrl": "https://lumiseal.test/partner-session/x", "isExpired": False,

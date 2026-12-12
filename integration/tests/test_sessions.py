@@ -40,7 +40,8 @@ def test_start_opens_a_lumiseal_partner_session_without_the_reporters_identity(w
     account, session = started(world)
     assert session["session_id"].startswith("psess_") and session["status"] == "active"
     assert session["guide_version"] == "v1" and session["topic"] == "Panduan Pelaporan RUAS versi v1"
-    assert session["messages"] == [] and session["explanations"] == 0 and session["max_explanations"] == MAX_USER_MESSAGES
+    assert [(m["sender"], m["text"]) for m in session["messages"]] == [("student", "Halo! Aku Lumi. Boleh mulai jelasin?")]
+    assert session["explanations"] == 0 and session["max_explanations"] == MAX_USER_MESSAGES
     call = world.lumiseal.calls[0]
     assert call.url == "https://lumiseal.test/api/v1/sessions" and call.headers["X-API-Key"] == "ls_test_key"
     assert call.body["guideVersion"] == "v1" and call.body["guidePdfUrl"] == "https://files.test/panduan-v1.pdf"
@@ -48,11 +49,24 @@ def test_start_opens_a_lumiseal_partner_session_without_the_reporters_identity(w
     assert call.body["participantRef"].startswith("ruas-") and account.id not in str(call.body)
 
 
+def test_opening_greeting_is_kept_before_lumiseals_transcript(world):
+    account, session = started(world)
+    body = explained(world, account, session["session_id"], 1)
+    assert [m["sender"] for m in body["messages"]] == ["student", "user", "student"]
+    assert body["messages"][0]["text"] == "Halo! Aku Lumi. Boleh mulai jelasin?"
+
+
+def test_session_starts_without_greeting_when_the_opening_fails(world):
+    world.lumiseal.opening_down = True
+    account, session = started(world)
+    assert session["messages"] == []
+
+
 def test_active_session_is_reused_until_it_expires(world):
     account, session = started(world)
     again = world.start(account)
     assert again.status_code == 200 and again.json()["session_id"] == session["session_id"]
-    assert len(world.lumiseal.lumiseal_calls("/v1/sessions")) == 1
+    assert len([call for call in world.lumiseal.calls if call.url.endswith("/v1/sessions")]) == 1
     expire(world, session["session_id"])
     fresh = world.start(account)
     assert fresh.status_code == 201 and fresh.json()["session_id"] != session["session_id"]
@@ -97,7 +111,7 @@ def test_rejected_key_is_502_and_used_up_quota_is_503(world):
 def test_explanations_are_relayed_and_the_transcript_comes_from_lumiseal(world):
     account, session = started(world)
     body = explained(world, account, session["session_id"], 2)
-    assert [m["sender"] for m in body["messages"]] == ["user", "student", "user", "student"]
+    assert [m["sender"] for m in body["messages"]] == ["student", "user", "student", "user", "student"]
     assert body["messages"][-1]["text"] == "Pertanyaan Lumi ke-2?" and body["messages"][-1]["reply_type"] == "probe-deeper"
     assert body["explanations"] == 2
     reply = world.lumiseal.calls[-1]
@@ -110,7 +124,7 @@ def test_reading_a_session_uses_the_stored_copy(world):
     explained(world, account, session["session_id"], 1)
     calls = len(world.lumiseal.calls)
     body = world.client.get(f"/api/certifications/sessions/{session['session_id']}", headers=account.headers).json()
-    assert len(body["messages"]) == 2 and len(world.lumiseal.calls) == calls
+    assert len(body["messages"]) == 3 and len(world.lumiseal.calls) == calls
 
 
 def test_only_the_owner_can_read_or_continue_a_session(world):
@@ -156,7 +170,7 @@ def test_lumiseal_down_keeps_the_transcript_unchanged(world):
     assert world.explain(account, session["session_id"]).status_code == 503
     world.lumiseal.down = False
     path = f"/api/certifications/sessions/{session['session_id']}"
-    assert world.client.get(path, headers=account.headers).json()["messages"] == []
+    assert [m["sender"] for m in world.client.get(path, headers=account.headers).json()["messages"]] == ["student"]
 
 
 # --- menyelesaikan --------------------------------------------------------------------------

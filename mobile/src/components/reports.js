@@ -48,7 +48,7 @@ export function IncidentReports({ reports, refutedWarning, renderActions }) {
         <AppText variant="tiny" color={theme.colors.muted}>Keparahan {report.severityLabel.toLowerCase()}</AppText>
         {reporter && reporter.refutedRatio > 0 && <View style={[layout.row, { gap: 4 }]}>
           <Icon name="alert-triangle" size={12} color={risky ? theme.colors.danger : theme.colors.muted} />
-          <AppText variant="tiny" color={risky ? theme.colors.danger : theme.colors.muted}>{formatNumber(reporter.refutedRatio * 100, 0)}% laporannya terbantah</AppText>
+          <AppText variant="tiny" color={risky ? theme.colors.danger : theme.colors.muted}>{formatNumber(reporter.refutedRatio * 100, 0)}% laporan terbantah</AppText>
         </View>}
         {renderActions?.(report, name)}
       </View>

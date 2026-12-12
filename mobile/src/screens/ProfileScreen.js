@@ -8,7 +8,7 @@ import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
 import { ruas } from '../services';
 import { tierLabels } from '../services/ruasAdapter';
-import { formatDate, initials } from '../utils/format';
+import { formatDate, formatFullDate, initials } from '../utils/format';
 import { validateDisplayName } from '../utils/validation';
 import { theme } from '../theme';
 
@@ -100,7 +100,7 @@ export default function ProfileScreen({ navigation }) {
       {!isAdmin && <>
       <MenuRow icon="file-text" title="Riwayat laporan" description="Laporan yang pernah Anda kirim" onPress={() => navigation.navigate('RiwayatLaporan')} />
       <MenuRow icon="award" title="Sertifikasi pelapor" description={profile ? certificationText(profile) : 'Tingkat dan sertifikasi pelapor'} onPress={() => navigation.navigate('SertifikasiPelapor')} />
-      <MenuRow icon="star" title="RUAS Plus" description={profile?.plan.code === 'plus' ? 'Aktif' : 'Simpan lebih banyak rute dan dapat peringatan'} onPress={() => navigation.navigate('PaketPlus')} />
+      <MenuRow icon="star" title="RUAS Plus" description={profile?.plan.code === 'plus' ? (profile.plan.activeUntil ? `Aktif sampai ${formatFullDate(profile.plan.activeUntil)}` : 'Aktif') : 'Simpan lebih banyak rute dan dapat peringatan'} onPress={() => navigation.navigate('PaketPlus')} />
       </>}
       <MenuRow icon="info" title="Tentang RUAS" description="Versi dan sumber data" onPress={() => navigation.navigate('TentangRuas')} last />
     </Card>

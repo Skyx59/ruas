@@ -57,7 +57,7 @@ function WeatherCard({ location, weather }) {
     </View>
     <View style={[layout.between, { alignItems: 'flex-end' }]}>
       <View style={{ gap: 2 }}>
-        <AppText style={{ fontFamily: theme.fonts.medium, fontSize: 46, lineHeight: 52, color: theme.colors.surface }}>{Number.isFinite(current.temperature) ? `${Math.round(current.temperature)}°` : '—'}</AppText>
+        <AppText style={{ fontFamily: theme.fonts.medium, fontSize: 54, lineHeight: 62, color: theme.colors.surface }}>{Number.isFinite(current.temperature) ? `${Math.round(current.temperature)}°` : '—'}</AppText>
         {details.length > 0 && <AppText variant="tiny" color="#E4EBFF">{details.join(', ')}</AppText>}
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 1, paddingLeft: 12 }}>

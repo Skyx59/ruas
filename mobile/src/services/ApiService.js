@@ -5,10 +5,10 @@
 // Layar mengimpor dari sini (atau dari '../services', yang meneruskan modul ini).
 import { apiBaseUrls, serviceNames } from './config';
 import { createApiClient } from './createApiClient';
-import { createAuthSession, memoryTokenStore, secureTokenStore } from './authSession';
+import { createAuthSession } from './authSession';
 import { createRuasApi } from './ruasAdapter';
 import { createIntegrationClient } from './integrationClient';
-import { clearLegacyScheduleCache, createTrainTrackerClient } from './trainTrackerClient';
+import { createTrainTrackerClient } from './trainTrackerClient';
 import { tokensFrom } from './trainTrackerAdapter';
 
 const listeners = new Set();
@@ -23,13 +23,9 @@ const ruasClient = createApiClient(apiBaseUrls.ruas, serviceNames.ruas);
 const integrationHttp = createApiClient(apiBaseUrls.integration, serviceNames.integration);
 const trainTrackerHttp = createApiClient(apiBaseUrls.trainTracker, serviceNames.trainTracker);
 
-const RUAS_TOKEN_KEY = 'ruas.refresh_token';
-
-// Sesi RUAS tidak disimpan di perangkat: setiap kali aplikasi dibuka, pengguna masuk atau mendaftar lagi.
-// Refresh token hanya ada di memori selama aplikasi berjalan (token akses tetap diperbarui otomatis).
+// Sesi RUAS disimpan di SecureStore: refresh token bertahan saat aplikasi ditutup, token akses hanya di memori.
 export const ruasSession = createAuthSession({
-  storageKey: RUAS_TOKEN_KEY,
-  store: memoryTokenStore(),
+  storageKey: 'ruas.refresh_token',
   onExpired: expired('ruas'),
   async exchange(refreshToken) {
     const pair = await ruasClient.request('/auth/refresh', { method: 'POST', json: { refresh_token: refreshToken } });
@@ -37,40 +33,16 @@ export const ruasSession = createAuthSession({
   },
 });
 
-const TRAINTRACKER_TOKEN_KEY = 'traintracker.refresh_token';
-
-// Tautan TrainTracker juga hanya di memori: hilang saat aplikasi ditutup dan diputus saat keluar dari RUAS.
+// Tautan TrainTracker disimpan di SecureStore dan diputus saat pengguna keluar dari RUAS.
 export const trainTrackerSession = createAuthSession({
-  storageKey: TRAINTRACKER_TOKEN_KEY,
-  store: memoryTokenStore(),
+  storageKey: 'traintracker.refresh_token',
   onExpired: expired('trainTracker'),
   exchange: async refreshToken => tokensFrom(await trainTrackerHttp.request('/auth/refresh', { method: 'POST', json: { refreshToken } })),
 });
 
 export const ruas = createRuasApi({ client: ruasClient, session: ruasSession });
-
-/** Mencabut token lama di server (bila terjangkau) lalu menghapusnya dari SecureStore. */
-async function discardStoredToken(key, revoke) {
-  let token = null;
-  try { token = await secureTokenStore.get(key); } catch { return; }
-  if (!token) return;
-  try { await revoke(token); } catch { /* tetap dihapus dari perangkat */ }
-  try { await secureTokenStore.remove(key); } catch { /* SecureStore tidak tersedia */ }
-}
-
-/**
- * Versi sebelumnya menyimpan refresh token RUAS dan TrainTracker serta jadwal TrainTracker di perangkat.
- * Semuanya dicabut dan dihapus saat aplikasi dibuka, supaya tidak ada sesi lama yang tertinggal.
- */
-export async function discardStoredSessions() {
-  await Promise.all([
-    discardStoredToken(RUAS_TOKEN_KEY, token => ruasClient.request('/auth/logout', { method: 'POST', json: { refresh_token: token } })),
-    discardStoredToken(TRAINTRACKER_TOKEN_KEY, token => trainTrackerHttp.request('/auth/logout', { method: 'POST', json: { refreshToken: token } })),
-    clearLegacyScheduleCache(),
-  ]);
-}
 export const integration = createIntegrationClient({ client: integrationHttp, session: ruasSession });
 export const trainTracker = createTrainTrackerClient({ client: trainTrackerHttp, session: trainTrackerSession });
 
-const ApiService = { ruas, integration, trainTracker, onSessionExpired, discardStoredSessions };
+const ApiService = { ruas, integration, trainTracker, onSessionExpired };
 export default ApiService;

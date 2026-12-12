@@ -1,4 +1,4 @@
-import { createAuthSession, memoryTokenStore, singleFlight } from '../services/authSession';
+import { createAuthSession, singleFlight } from '../services/authSession';
 
 function memoryStore(initial = {}) {
   const values = { ...initial };
@@ -109,13 +109,3 @@ describe('createAuthSession', () => {
   });
 });
 
-describe('memoryTokenStore', () => {
-  test('menyimpan token hanya di memori; store baru (aplikasi dibuka ulang) selalu kosong', async () => {
-    const first = memoryTokenStore();
-    const session = createAuthSession({ storageKey: 'ruas', store: first, exchange: jest.fn() });
-    await session.setTokens({ accessToken: 'a', refreshToken: 'r', expiresIn: 1800 });
-    expect(await session.hasSession()).toBe(true);
-    const reopened = createAuthSession({ storageKey: 'ruas', store: memoryTokenStore(), exchange: jest.fn() });
-    expect(await reopened.hasSession()).toBe(false);
-  });
-});

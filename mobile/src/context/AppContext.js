@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { discardStoredSessions, onSessionExpired, ruas, trainTracker } from '../services';
+import { onSessionExpired, ruas, trainTracker } from '../services';
 import { getDeviceLocation } from '../services/deviceLocation';
 
 export const AppContext = createContext(null);
@@ -63,7 +63,8 @@ export function AppProvider({ children }) {
   useEffect(() => {
     AsyncStorage.getItem(ACTIVE_ROUTE_KEY).then(raw => {
       const stored = raw ? JSON.parse(raw) : null;
-      if (stored?.route && Date.now() - stored.savedAt < ACTIVE_ROUTE_MAX_AGE_MS) {
+      const otherAccount = stored?.ownerId && accountId.current && stored.ownerId !== accountId.current;
+      if (stored?.route && Date.now() - stored.savedAt < ACTIVE_ROUTE_MAX_AGE_MS && !otherAccount) {
         routeOwner.current = stored.ownerId ?? null;
         setActiveRouteState(previous => previous || stored.route);
       }
@@ -101,10 +102,18 @@ export function AppProvider({ children }) {
   useEffect(() => {
     let current = true;
     (async () => {
-      // Sesi tidak dipulihkan: aplikasi selalu dibuka di layar Masuk. Token dari versi lama dicabut dan
-      // dihapus di latar belakang, sehingga layar Masuk tidak menunggu server.
-      discardStoredSessions().catch(() => {});
-      if (current) setAuthState('signedOut');
+      try {
+        const restored = await ruas.restore();
+        if (!current) return;
+        if (restored) claimActiveRoute(restored);
+        setAccount(restored);
+        setAuthState(restored ? 'signedIn' : 'signedOut');
+        if (restored) refreshProfile().catch(() => {});
+      } catch {
+        // Sesi tersimpan tetap ada bila RUAS sementara tidak bisa dihubungi; layar meminta masuk ulang bila perlu.
+        if (current) setAuthState('signedOut');
+      }
+      try { if (current) setTrainTrackerLinked(await trainTracker.isLinked()); } catch { /* SecureStore tidak tersedia */ }
     })();
     const unsubscribe = onSessionExpired(service => {
       if (service === 'ruas') {
@@ -117,7 +126,7 @@ export function AppProvider({ children }) {
       }
     });
     return () => { current = false; unsubscribe(); };
-  }, [refreshProfile, resetAccountState, dropTrainTracker]);
+  }, [refreshProfile, resetAccountState, dropTrainTracker, claimActiveRoute]);
 
   const locate = useCallback(async () => {
     try {

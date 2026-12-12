@@ -39,7 +39,7 @@ Tanpa key itu build tetap jadi, tetapi peta Google di Android tidak tampil.
 
 ## Navigasi
 
-Saat dibuka, aplikasi menampilkan animasi pembuka sekitar 1,7 detik (logo memantul, huruf R tergambar sebagai rute dari titik awal lewat titik singgah ke tujuan, lalu nama RUAS muncul; dilewati bila pengaturan kurangi animasi aktif). Setelah itu layar pertama selalu **Login**, dengan pilihan Daftar atau "Lanjut tanpa akun" untuk fitur publik. Sesi tidak disimpan di perangkat, jadi setiap kali aplikasi dibuka pengguna masuk lagi. Rute aktif tetap dipulihkan bila akun yang sama masuk lagi dalam 12 jam. Logout dan sesi kedaluwarsa kembali ke Login.
+Saat dibuka, aplikasi menampilkan animasi pembuka sekitar 1,7 detik (logo memantul, huruf R tergambar sebagai rute dari titik awal lewat titik singgah ke tujuan, lalu nama RUAS muncul; dilewati bila pengaturan kurangi animasi aktif). Setelah itu, tanpa sesi tersimpan, layar pertama adalah **Login**, dengan pilihan Daftar atau "Lanjut tanpa akun" untuk fitur publik. Sesi tersimpan langsung membuka tab utama. Rute aktif dipulihkan dalam 12 jam untuk akun yang sama. Logout dan sesi kedaluwarsa kembali ke Login.
 
 Logo (`src/components/Logo.js`) adalah huruf R yang ditarik sebagai satu rute di dalam kotak bergradasi biru brand mark Figma "RUAS · Final": titik awal di kiri bawah, cincin titik singgah di cekungan R, dan titik tujuan di kanan bawah. Di bawah 20 px cincin digambar sebagai titik penuh. `assets/icon.png`, `assets/android-icon-*.png`, `assets/splash-icon.png`, dan `assets/favicon.png` dibuat dari geometri yang sama. Ikon aplikasi dan splash native baru terlihat di build native (APK atau development build).
 
@@ -101,14 +101,14 @@ Setiap layar data punya keadaan memuat, gagal dengan tombol Coba lagi dan kode e
 
 ### Sesi RUAS
 
-- Refresh token dan token akses RUAS hanya di memori selama aplikasi berjalan; tidak ada sesi RUAS yang disimpan di perangkat. Refresh token dari versi lama (SecureStore) dicabut di server dan dihapus saat aplikasi dibuka.
+- Login menyimpan refresh token (30 hari) di SecureStore. Token akses (30 menit) hanya di memori.
 - Respons 401 memicu satu refresh. Request lain yang ikut gagal menunggu refresh yang sama, lalu diulang sekali. Refresh paralel dihindari karena pemakaian ulang refresh token lama mencabut semua sesi akun.
 - Refresh yang ditolak menghapus sesi dan menampilkan "Sesi RUAS berakhir" di layar Login. Gangguan jaringan tidak menghapus sesi.
 - Logout memanggil `POST /auth/logout` lalu menghapus token dari perangkat, walau server tidak terjangkau.
 
 ### TrainTracker
 
-Dipanggil langsung dari ponsel dengan token milik pengguna. Password hanya dikirim ke TrainTracker. Token dan jadwalnya hanya ada di memori selama aplikasi berjalan, diputus saat pengguna keluar dari RUAS atau sesi RUAS berakhir, dan tidak pernah dikirim ke RUAS. Token lama dari versi sebelumnya dicabut dan dihapus saat aplikasi dibuka. Yang dikirim ke RUAS hanya titik mulai, jam, jarak rata-rata, dan pace.
+Dipanggil langsung dari ponsel dengan token milik pengguna. Password hanya dikirim ke TrainTracker. Tokennya disimpan di SecureStore, tidak pernah dikirim ke RUAS, dan diputus saat pengguna keluar dari RUAS atau sesi RUAS berakhir. Yang dikirim ke RUAS hanya titik mulai, jam, jarak rata-rata, dan pace.
 
 Kontrak dari OpenAPI TrainTracker 1.2.0 (dicek 9 Desember 2026): `POST /auth/login` dengan `{email, password}` mengembalikan `accessToken`, `refreshToken`, dan `expiresIn` (900 detik); `POST /auth/refresh` dan `POST /auth/logout` dengan `{refreshToken}`; login dibatasi 10 kali per 15 menit. Lari Aman memakai `GET /partners/outdoor-profile`, Open Host Service yang dibuat TrainTracker untuk RUAS: jadwal latihan luar ruangan, sesi berikutnya, dan ringkasan lari 30 hari (jarak rata-rata dan pace). Rincian di [docs/integration/traintracker.md](../docs/integration/traintracker.md).
 

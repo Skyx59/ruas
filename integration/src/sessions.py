@@ -17,6 +17,7 @@ class SessionRecord:
     messages: list[dict]
     session_url: str | None
     expires_at: datetime
+    opening: dict | None
     created_at: datetime
     updated_at: datetime
     completed_at: datetime | None
@@ -69,6 +70,10 @@ class SessionStore:
                 )
                 """
             )
+            # Kolom tambahan (aditif): sapaan pembuka Lumi, disimpan terpisah dari transkrip LumiSeal.
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(certification_sessions)")}
+            if "opening" not in columns:
+                connection.execute("ALTER TABLE certification_sessions ADD COLUMN opening TEXT")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS certification_sessions_user "
                 "ON certification_sessions (user_id, guide_version, status, expires_at)"
@@ -85,6 +90,7 @@ class SessionStore:
         return SessionRecord(
             session_id=row["session_id"], user_id=row["user_id"], guide_version=row["guide_version"],
             status=row["status"], messages=json.loads(row["messages"]), session_url=row["session_url"],
+            opening=json.loads(row["opening"]) if row["opening"] else None,
             expires_at=_parse(row["expires_at"]), created_at=_parse(row["created_at"]),
             updated_at=_parse(row["updated_at"]), completed_at=_parse(row["completed_at"]),
         )
@@ -93,9 +99,10 @@ class SessionStore:
         with connection_to(self.db_path) as connection:
             connection.execute(
                 "INSERT INTO certification_sessions (session_id, user_id, guide_version, status, messages, session_url, "
-                "expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "expires_at, created_at, updated_at, opening) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (record.session_id, record.user_id, record.guide_version, record.status, json.dumps(record.messages),
-                 record.session_url, _stamp(record.expires_at), _stamp(record.created_at), _stamp(record.updated_at)),
+                 record.session_url, _stamp(record.expires_at), _stamp(record.created_at), _stamp(record.updated_at),
+                 json.dumps(record.opening) if record.opening else None),
             )
 
     def find(self, session_id: str) -> SessionRecord | None:

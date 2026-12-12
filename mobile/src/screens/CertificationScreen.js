@@ -99,7 +99,7 @@ function TeachingChat({ navigation, initial, onFinished }) {
   </>}>
     <Header navigation={navigation} title="Ajari Lumi" subtitle={session.topic} />
     <ScrollView ref={scroll} style={layout.flex} contentContainerStyle={{ gap: 10, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
-      <Notice icon="info" detail="Mulailah menjelaskan isi panduan kepada Lumi, misalnya jenis-jenis kejadian yang bisa dilaporkan." />
+      <Notice icon="info" detail={session.messages[0]?.sender === 'student' ? 'Jawab pertanyaan Lumi dengan kata-kata Anda sendiri.' : 'Mulailah menjelaskan isi panduan kepada Lumi, misalnya jenis-jenis kejadian yang bisa dilaporkan.'} />
       {session.messages.map(message => <Bubble key={message.id} message={message} />)}
       {send.busy && <AppText variant="tiny" color={theme.colors.muted}>Lumi sedang berpikir…</AppText>}
     </ScrollView>

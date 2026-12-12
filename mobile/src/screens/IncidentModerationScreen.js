@@ -73,8 +73,8 @@ export default function IncidentModerationScreen({ route, navigation }) {
   const open = item?.status === 'disputed';
   return <Screen footer={open ? <>
     <Feedback message={action.message} />
-    <Button title={decisions.resolved} busy={action.busy} onPress={() => decide('resolved')} />
-    <Button title={decisions.confirmed} variant="outline" disabled={action.busy} onPress={() => decide('confirmed')} />
+    <Button title={decisions.resolved} busy={action.busy} style={{ alignSelf: 'stretch' }} onPress={() => decide('resolved')} />
+    <Button title={decisions.confirmed} variant="outline" disabled={action.busy} style={{ alignSelf: 'stretch' }} onPress={() => decide('confirmed')} />
   </> : null}>
     <Header navigation={navigation} title="Tinjau Kejadian" subtitle={item ? `${item.typeLabel}${item.locationLabel ? ` di ${item.locationLabel}` : ''}` : undefined} />
     {incident.status === 'loading' && !item ? <LoadingState message="Memuat kejadian…" />

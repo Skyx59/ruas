@@ -5,7 +5,7 @@ import { AppText, Button, Card, Feedback, Header, Icon, InfoRow, Notice, Screen,
 import { useAppContext } from '../hooks/useAppContext';
 import { useAction } from '../hooks/useAction';
 import { ruas } from '../services';
-import { formatDate, formatRupiah } from '../utils/format';
+import { formatFullDate, formatRupiah } from '../utils/format';
 import { theme } from '../theme';
 
 const POLL_MS = 5000;
@@ -64,7 +64,7 @@ export default function PaymentScreen({ route, navigation }) {
       <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.colors.successSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={30} color={theme.colors.success} /></View>
         <AppText variant="heading">RUAS Plus aktif</AppText>
-        {activeUntil && <AppText variant="caption" color={theme.colors.muted}>Berlaku hingga {formatDate(activeUntil)}</AppText>}
+        {activeUntil && <AppText variant="caption" color={theme.colors.muted}>Berlaku sampai {formatFullDate(activeUntil)}</AppText>}
       </Card>
     </Screen>;
   }

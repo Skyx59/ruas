@@ -7,7 +7,7 @@ import { useAction } from '../hooks/useAction';
 import { useResource } from '../hooks/useResource';
 import { ruas } from '../services';
 import { isUnavailable } from '../services/createApiClient';
-import { formatDate, formatRupiah } from '../utils/format';
+import { formatFullDate, formatRupiah } from '../utils/format';
 import { theme } from '../theme';
 
 function Feature({ text }) {
@@ -69,7 +69,7 @@ export default function PlansScreen({ navigation }) {
             <Feature text={`${free.savedRouteLimit} rute tersimpan`} />
           </PlanCard>}
           {plus && <PlanCard name="Plus" price={formatRupiah(plus.price)} period={`per ${plus.periodDays} hari`} highlight
-            current={current === 'plus' ? (activeUntil ? `Aktif sampai ${formatDate(activeUntil, { weekday: false })}` : 'Paket Anda') : null}
+            current={current === 'plus' ? (activeUntil ? `Aktif sampai ${formatFullDate(activeUntil)}` : 'Paket Anda') : null}
             note={current === 'plus' ? `Memperpanjang menghitung ulang ${plus.periodDays} hari sejak pembayaran, bukan menambah sisa masa aktif.` : `Dibayar sekali untuk ${plus.periodDays} hari, tidak diperpanjang otomatis.`}>
             <Feature text={`${plus.savedRouteLimit} rute tersimpan`} />
             {plus.features.filter(text => !free?.features.includes(text)).map(text => <Feature key={text} text={text} />)}

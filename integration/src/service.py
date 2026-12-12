@@ -42,11 +42,12 @@ class CertificationService:
         return sum(1 for message in messages if message["sender"] == "user")
 
     def _view(self, record: SessionRecord) -> CertificationSession:
+        messages = ([record.opening] if record.opening else []) + record.messages
         return CertificationSession(
             session_id=record.session_id, guide_version=record.guide_version, status=record.status,
             topic=_topic(record.guide_version), objectives=TEACHING_OBJECTIVES,
             messages=[TeachingMessage(id=m["id"], sender=m["sender"], text=m["text"], created_at=m["createdAt"],
-                                      reply_type=m.get("replyType")) for m in record.messages],
+                                      reply_type=m.get("replyType")) for m in messages],
             explanations=self._explanations(record.messages), max_explanations=MAX_USER_MESSAGES,
             min_explanations_to_finish=MIN_USER_MESSAGES_TO_FINISH, created_at=record.created_at,
             expires_at=record.expires_at,
@@ -85,10 +86,12 @@ class CertificationService:
             difficulty=TEACHING_DIFFICULTY, guide_version=guide.version, guide_pdf_url=guide.pdf_url,
             key_concepts=KEY_CONCEPTS, expires_in_minutes=LUMISEAL_SESSION_MINUTES,
         )
+        opening = self.lumiseal.opening(session_id=partner.id, topic=_topic(guide.version), objectives=TEACHING_OBJECTIVES,
+                                        difficulty=TEACHING_DIFFICULTY)
         record = SessionRecord(
             session_id=partner.id, user_id=user.id, guide_version=guide.version, status="active",
             messages=partner.messages, session_url=partner.session_url, expires_at=partner.expires_at,
-            created_at=now, updated_at=now, completed_at=None,
+            opening=opening, created_at=now, updated_at=now, completed_at=None,
         )
         self.store.add(record)
         return self._view(record), True

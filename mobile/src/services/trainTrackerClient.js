@@ -2,24 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isUnavailable } from './createApiClient';
 import { accountFrom, localDate, outdoorProfileFrom, tokensFrom } from './trainTrackerAdapter';
 
-// TrainTracker dipanggil langsung dari ponsel dengan token milik pengguna. Token dan jadwal hanya
-// disimpan di memori selama aplikasi berjalan, tidak pernah di perangkat, dan tidak pernah dikirim ke RUAS.
+// TrainTracker dipanggil langsung dari ponsel dengan token milik pengguna. Token disimpan di SecureStore
+// lewat authSession dan tidak pernah dikirim ke RUAS. Jadwal terakhir disimpan untuk dipakai saat
+// TrainTracker tidak bisa dihubungi; keduanya dihapus saat tautan diputus.
 
-const LEGACY_CACHE_KEY = 'traintracker.schedule.v2';
+const CACHE_KEY = 'traintracker.schedule.v2';
 
-/** Jadwal terakhir di memori, dipakai bila TrainTracker sementara tidak bisa dihubungi. */
-export function memoryScheduleCache() {
-  let value = null;
-  return {
-    read: async () => value,
-    write: async next => { value = next; },
-    clear: async () => { value = null; },
-  };
-}
-export const scheduleCache = memoryScheduleCache();
-
-/** Versi sebelumnya menyimpan jadwal di AsyncStorage; dihapus saat aplikasi dibuka. */
-export const clearLegacyScheduleCache = () => AsyncStorage.removeItem(LEGACY_CACHE_KEY).catch(() => {});
+export const scheduleCache = {
+  async read() {
+    try { return JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) || 'null'); } catch { return null; }
+  },
+  write: value => AsyncStorage.setItem(CACHE_KEY, JSON.stringify(value)),
+  clear: () => AsyncStorage.removeItem(CACHE_KEY),
+};
 
 export function createTrainTrackerClient({ client, session, cache = scheduleCache, now = () => new Date() }) {
   const authed = (path, options = {}) => session.authorized(token => client.request(path, { ...options, headers: { Authorization: `Bearer ${token}` } }));

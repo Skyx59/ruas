@@ -13,13 +13,15 @@ Service `/v1` dengan header `X-API-Key`, dicek dan diuji langsung pada 9 Desembe
   conceptsToImprove[], recommendations[]) dan `misconceptionCodes` (diambil dari `keyConcepts`).
   Memanggil ulang sesi yang sudah selesai mengembalikan hasil yang sama.
 - Error berbentuk {"error": "<teks>"}; 401 key salah, 404 sesi tidak ada, 429 kuota harian habis.
+- POST /v1/student/reply (stateless, X-API-Key) dengan `messages` kosong menghasilkan sapaan pembuka Lumi.
+  Sesi mitra sendiri tidak membuka percakapan, jadi sapaan ini diambil terpisah saat sesi dibuat.
 
 Webhook (`callbackUrl`) tidak dipakai: hasil dibaca langsung dari respons `complete`, dan format
 tanda tangan webhook tidak terdokumentasi di OpenAPI.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from .constants import LUMISEAL_TIMEOUT_SECONDS
@@ -161,6 +163,25 @@ class LumiSealAdapter:
         if guide_pdf_url:
             body["guidePdfUrl"] = guide_pdf_url
         return _session(self._post("/v1/sessions", body))
+
+    def opening(self, *, session_id: str, topic: str, objectives: str, difficulty: str) -> dict | None:
+        """Lumi's opening question for a new session, as a transcript message. None when unavailable:
+        the session still works, the reporter just starts without a greeting."""
+        try:
+            body = self._post("/v1/student/reply", {
+                "session": {"id": session_id, "topic": topic, "objectives": objectives, "difficulty": difficulty},
+                "messages": [],
+            })
+        except ServiceError:
+            return None
+        text = body.get("text") if isinstance(body, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            return None
+        message = {"id": f"{session_id}-opening", "sender": "student", "text": text.strip(),
+                   "createdAt": datetime.now(UTC).isoformat()}
+        if body.get("replyType") in REPLY_TYPES:
+            message["replyType"] = body["replyType"]
+        return message
 
     def reply(self, session_id: str, text: str) -> PartnerSession:
         """Send the participant's explanation; the session comes back with Lumi's reply appended."""
