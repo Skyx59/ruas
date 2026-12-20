@@ -4,9 +4,9 @@ RUAS, LumiSeal, dan TrainTracker adalah aplikasi independen dengan backend, data
 
 | Mitra | Arah | Dipakai untuk | Tempat integrasi | Status |
 | --- | --- | --- | --- | --- |
-| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Kode terhubung ke Partner API LumiSeal `/v1` (`X-API-Key`), diuji ujung ke ujung secara lokal 9 Desember 2026. `https://antislop-int.stei.fun` belum hidup (12 Desember: HTTP 530) |
+| [LumiSeal](lumiseal.md) | RUAS memakai LumiSeal | Sertifikasi Pelapor | Layanan integrasi RUAS (`integration/`, di luar STB) | Kode terhubung ke Partner API LumiSeal `/v1` (`X-API-Key`) lewat `https://antislop-int.stei.fun/api`. Diuji ujung ke ujung secara lokal 9 Desember 2026, lalu dari aplikasi di production (TC-11 laporan akhir) |
 | [TrainTracker](traintracker.md) | RUAS memakai TrainTracker | Jadwal luar ruangan dan ringkasan lari untuk Lari Aman | Langsung dari mobile dengan token pengguna | Terhubung ke Open Host Service TrainTracker (`GET /partners/outdoor-profile`) |
-| TrainTracker | TrainTracker memakai RUAS | Kondisi luar ruangan (cuaca dan risiko jalan) di aplikasi mereka | Core RUAS, header `X-API-Key` untuk risiko jalan | Core v1.0.0 sudah di STB (12 Desember). API key `mitra` untuk TrainTracker: _belum dibuat_ |
+| TrainTracker | TrainTracker memakai RUAS | Kondisi luar ruangan (cuaca dan risiko jalan) di aplikasi mereka | Core RUAS, header `X-API-Key` untuk risiko jalan | Core v1.0.0 sudah di STB (12 Desember). API key `mitra` untuk TrainTracker dibuat 9 Desember 2026, belum ada pemanggilan tercatat (dicek 20 Desember 2026) |
 | Kelompok lain | Kelompok lain memakai RUAS | Risk API (`GET /api/road-risks`) | Core RUAS, header `X-API-Key` | Tersedia; key dibuat ADMIN (jenis `mitra` 1.000 per hari, `bisnis` 50.000 per hari) |
 
 Layanan pihak ketiga (bukan kelompok) dipakai core di balik adapter: openrouteservice (rute dan geocoding), Open-Meteo (cuaca), PetaBencana (laporan banjir), dan penyedia QRIS (saat ini tiruan). Rinciannya ada di [DDD](../ddd/README.md).
@@ -26,6 +26,19 @@ Spek meminta setiap kelompok menyediakan API publik, dokumentasi, API key, dan s
 | Akun uji | Email: _isi_; password: _isi_ (akun USER khusus uji, tanpa data pribadi) |
 | Kontak tim RUAS | _isi_ |
 | Laporan bug | GitHub Issue di `https://github.com/Skyx59/ruas/issues` |
+
+## Bukti integrasi
+
+Spek meminta bukti pemanggilan dijelaskan di README dan ditunjukkan di video. Data di bawah diambil dari aplikasi dan daftar API key ADMIN di core production.
+
+| Arah | Bukti | Hasil |
+| --- | --- | --- |
+| RUAS → LumiSeal | Sertifikasi dari aplikasi, ujung ke ujung (TC-11 di [laporan testing](../testing/README.md)) | Lulus. Skor dari LumiSeal tercatat di core dan tingkat pelapor naik |
+| Layanan integrasi → core | API key `integrasi` (scope `certifications:write`) | 5 pemanggilan, terakhir 12 Desember 2026 pukul 17.30 WIB (dicek 20 Desember 2026) |
+| RUAS → TrainTracker | Lari Aman dari aplikasi (TC-12) | Lulus. Jadwal luar ruangan, jarak, dan pace dari `GET /partners/outdoor-profile` dinilai risikonya oleh core |
+| TrainTracker → RUAS | API key `mitra` untuk TrainTracker (scope `risk:read`) | Key tersedia sejak 9 Desember 2026, belum ada pemanggilan tercatat |
+
+Screenshot aplikasi dan log pemanggilan ditunjukkan di video penjelasan.
 
 ## Prinsip
 
