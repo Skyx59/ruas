@@ -47,4 +47,4 @@ Pemetaan ada di `mobile/src/services/trainTrackerAdapter.js`, dan pemanggilannya
 | Endpoint yang dipakai RUAS | `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/partners/outdoor-profile` |
 | Endpoint RUAS yang dipakai TrainTracker | Cuaca dan risiko jalan (dikonfirmasi ke kelompok TrainTracker); akses lewat API key `mitra` RUAS |
 | Batas pemanggilan | Login 10 kali per 15 menit (TrainTracker); API key mitra RUAS 1.000 request per hari |
-| Kontak | _isi (email atau nomor yang disepakati)_ |
+| Kontak | M. O. Huzainy (18224021@std.stei.itb.ac.id) dan I. S. Priangga (18224041@std.stei.itb.ac.id), kelompok OktoIrghi |

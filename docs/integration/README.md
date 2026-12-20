@@ -23,8 +23,8 @@ Spek meminta setiap kelompok menyediakan API publik, dokumentasi, API key, dan s
 | Cara meminta API key | Hubungi tim RUAS (kontak di bawah). ADMIN membuat key jenis `mitra` lewat layar API Key Mitra atau `POST /api/admin/api-keys`; key dikirim sekali secara pribadi, tidak ditulis di repo |
 | Kuota | `mitra` 1.000 request per hari, `bisnis` 50.000 per hari, direset tengah malam WIB; sisa kuota di `GET /api/developer/usage` |
 | Pencabutan | Key dicabut per kelompok tanpa memengaruhi kelompok lain; pemanggilan dengan key yang dicabut menjawab `401` |
-| Akun uji | Email: _isi_; password: _isi_ (akun USER khusus uji, tanpa data pribadi) |
-| Kontak tim RUAS | _isi_ |
+| Akun uji | Email `a3@gmail.com`, password `123456789aaa` (akun USER khusus uji, tanpa data pribadi) |
+| Kontak tim RUAS | Ahmad Aditya Ar Rasyid (18224023@std.stei.itb.ac.id) dan Rezky Muhammad H B (18224033@std.stei.itb.ac.id) |
 | Laporan bug | GitHub Issue di `https://github.com/Skyx59/ruas/issues` |
 
 ## Bukti integrasi

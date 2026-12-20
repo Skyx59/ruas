@@ -50,4 +50,4 @@ Layanan integrasi menjawab `503` bila LumiSeal tidak bisa dihubungi atau kuota h
 | Base URL | `https://navyseal.stei.site/api` |
 | Endpoint yang dipakai RUAS | `POST /v1/sessions`, `POST /v1/student/reply`, `POST /v1/sessions/{id}/reply`, `POST /v1/sessions/{id}/complete`; `GET /v1/usage` untuk memantau kuota |
 | Autentikasi | `X-API-Key` mitra (nama key "Antislop_key1", kuota 1.000 per hari), disimpan di `integration/.env` sebagai `LUMISEAL_API_KEY` |
-| Kontak | _isi (email atau nomor yang disepakati)_ |
+| Kontak | Almer Zain Farisseno (18224070@std.stei.itb.ac.id) dan Rafael Sean Hadipranoto (18224100@std.stei.itb.ac.id), kelompok NavySeal |
